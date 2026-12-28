@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 import { Store } from 'n3';
 
-import { buildGraph, groupBySubject, shortenIri } from './model.js';
+import { buildGraph, groupBySubject, safeExternalUrl, shortenIri } from './model.js';
 import { parseRdf } from './parse.js';
 import { queryOverview, summarizeOverview } from './overview.js';
 import {
@@ -24,6 +24,29 @@ test('parses Turtle and groups quads by subject', () => {
   assert.equal(parsed.quads.length, 3);
   assert.equal(groupBySubject(parsed.quads).length, 2);
   assert.equal(shortenIri('https://example.org/a', parsed.prefixes), 'ex:a');
+});
+
+test('only permits HTTP URLs as external RDF resource links', () => {
+  assert.equal(
+    safeExternalUrl('https://example.org/resource?q=1#value'),
+    'https://example.org/resource?q=1#value',
+  );
+  assert.equal(safeExternalUrl('HTTP://example.org/resource'), 'HTTP://example.org/resource');
+
+  for (const value of [
+    'javascript:alert(document.domain)',
+    'JaVaScRiPt:alert(document.domain)',
+    '\tjavascript:alert(document.domain)',
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:msgbox(1)',
+    'mailto:user@example.org',
+    'urn:example:resource',
+    '//example.org/resource',
+    '/relative/resource',
+    'not a URL',
+  ]) {
+    assert.equal(safeExternalUrl(value), null, value);
+  }
 });
 
 test('returns diagnostics for invalid RDF', () => {

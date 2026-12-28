@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { groupBySubject, termLabel } from '../core/model';
+import { groupBySubject, safeExternalUrl, termLabel } from '../core/model';
 
 /**
  * @description Combines statements about a subject into a single card. 
@@ -131,15 +131,11 @@ function ResourceCard({
 function Term({ term, prefixes, subjectIds }) {
   if (term.termType === 'NamedNode') {
     const isLocalSubject = subjectIds.has(term.id);
-    return (
-      <a
-        href={isLocalSubject ? `#${anchorId(term)}` : term.value}
-        target={isLocalSubject ? undefined : '_blank'}
-        rel={isLocalSubject ? undefined : 'noreferrer'}
-        title={term.value}
-      >
+    const externalUrl = isLocalSubject ? null : safeExternalUrl(term.value);
+    const label = (
+      <>
         {termLabel(term, prefixes)}
-        {!isLocalSubject && (
+        {externalUrl && (
           <svg
             className="external-link-icon"
             viewBox="0 0 16 16"
@@ -152,6 +148,21 @@ function Term({ term, prefixes, subjectIds }) {
             <path d="M9 2h5v5M14 2 7 9M6 3H3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-3" />
           </svg>
         )}
+      </>
+    );
+
+    if (!isLocalSubject && !externalUrl) {
+      return <span title={term.value}>{label}</span>;
+    }
+
+    return (
+      <a
+        href={isLocalSubject ? `#${anchorId(term)}` : externalUrl}
+        target={isLocalSubject ? undefined : '_blank'}
+        rel={isLocalSubject ? undefined : 'noreferrer'}
+        title={term.value}
+      >
+        {label}
       </a>
     );
   }

@@ -42,6 +42,15 @@ export function termLabel(term, prefixes) {
   return `_:${term.value}`;
 }
 
+export function safeExternalUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 export function buildGraph(quads, maxQuads = Infinity) {
   const nodeTerms = new Map();
   const edges = [];
