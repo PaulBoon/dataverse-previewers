@@ -52,9 +52,32 @@ using Dataverse's external-tool parameters and renders it through five views:
   against the complete in-memory RDF Store. Query execution runs in the loading
   worker and displayed output is capped at 1,000 rows.
 
-RDF parsing and the source model are powered by N3. The application is built with
-Vite and produces the stable `RDFPreview.html`, `rdf.js`, and `rdf.css` files
-configured in `previewer-meta.yml`.
+RDF parsing and the source model are powered by N3. SPARQL queries are powered
+by Comunica. The Graph view is loaded when its tab is first selected; the
+SPARQL editor is loaded on tab selection and the Comunica engine is deferred
+until the first query runs. The application is built with Vite and produces `RDFPreview.html`,
+`rdf.js`, `rdf.css`, and stable-named lazy-loaded JavaScript chunks under `js/`.
+Deploy all files under `dist/` together; the entry points are configured in `previewer-meta.yml`.
+
+The JavaScript distribution files are:
+
+- `rdf.js`: the initial React application and the RDF loading logic.
+- `rdf.worker.js`: the background RDF worker, stored separately so it can load
+  additional modules safely.
+- `GraphView.js`: Sigma and the Graph view; loaded only when the Graph tab is
+  first selected.
+- `SparqlView.js`: the SPARQL editor and results UI; loaded only when the
+  SPARQL tab is first selected.
+- `sparql.js`: the small query integration module; loaded when the worker
+  receives the first SPARQL query.
+- `index-browser.js`: the large browser-specific Comunica engine bundle;
+  loaded by `sparql.js` only when that first query is executed.
+
+Consequently, opening the previewer does not download Graph or Comunica code.
+Opening the SPARQL tab downloads only its editor; Comunica is not downloaded
+until the user runs a query. The stable filenames make the files easier to
+deploy alongside the external previewer, but deployments must replace the
+complete `dist/` directory so all lazy-loaded files stay in sync.
 
 Note that the formats are limited to what the N3 library can parse, so it is Turtle and other formats (N-Triple, N-Quads, TriG) but no RDF/XML or JSON-LD support yet!
 

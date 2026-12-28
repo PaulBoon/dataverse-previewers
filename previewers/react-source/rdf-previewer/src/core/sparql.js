@@ -1,12 +1,13 @@
-import { QueryEngine } from '@comunica/query-sparql-rdfjs';
-
-const engine = new QueryEngine();
+let enginePromise;
 
 export const MAX_SPARQL_RESULTS = 1_000;
 
 export async function executeSparql(store, query, limit = MAX_SPARQL_RESULTS) {
   if (!query.trim()) throw new Error('Enter a SPARQL query.');
 
+  enginePromise ??= import('@comunica/query-sparql-rdfjs')
+    .then(({ QueryEngine }) => new QueryEngine());
+  const engine = await enginePromise;
   const output = await engine.query(query, { sources: [store] });
   if (output.resultType === 'bindings') {
     const metadata = await output.metadata();

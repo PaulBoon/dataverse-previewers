@@ -101,6 +101,11 @@ select {
   height: 20px;
 }
 
+.view-loading {
+  justify-content: center;
+  min-height: 240px;
+}
+
 .preview-status {
   margin: 0 0 14px;
   color: #526773;

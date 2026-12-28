@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { DataFactory } from 'n3';
 
-import RdfWorker from './core/rdf.worker.js?worker&inline';
+import RdfWorker from './core/rdf.worker.js?worker';
 import { MAX_QUADS, MAX_VISIBLE_QUADS } from './core/load';
-import GraphView from './views/GraphView';
 import OverviewView from './views/OverviewView';
 import ResourceView from './views/ResourceView';
 import SourceView from './views/SourceView';
-import SparqlView from './views/SparqlView';
+
+const GraphView = lazy(() => import('./views/GraphView'));
+const SparqlView = lazy(() => import('./views/SparqlView'));
 
 const tabs = [
   { id: 'overview', label: 'Overview' },
@@ -213,49 +214,60 @@ export default function RDFPreviewer() {
             ))}
           </nav>
           <section className="view-panel">
-            {activeTab === 'overview' && (
-              <OverviewView
-                data={overview}
-                prefixes={parsed.prefixes}
-                loading={overviewLoading}
-                error={overviewError}
-                onRequest={requestOverview}
-              />
-            )}
-            {activeTab === 'source' && (
-              <SourceView
-                source={parsed.source}
-                errors={parsed.errors}
-                truncated={parsed.sourceTruncated}
-              />
-            )}
-            {activeTab === 'resources' && (
-              <ResourceView quads={parsed.quads} prefixes={parsed.prefixes} />
-            )}
-            {activeTab === 'graph' && (
-              <GraphView
-                quads={parsed.quads}
-                prefixes={parsed.prefixes}
-                fullModel={fullGraph?.quadLimit === graphQuadLimit ? fullGraph.model : null}
-                quadLimit={graphQuadLimit}
-                fullGraphLoading={fullGraphLoading}
-                fullGraphError={fullGraphError}
-                onRequestFullGraph={requestFullGraph}
-              />
-            )}
-            {activeTab === 'sparql' && (
-              <SparqlView
-                prefixes={parsed.prefixes}
-                result={sparqlResult}
-                loading={sparqlLoading}
-                error={sparqlError}
-                onRun={runSparql}
-              />
-            )}
+            <Suspense fallback={<ViewLoading label={activeTab} />}>
+              {activeTab === 'overview' && (
+                <OverviewView
+                  data={overview}
+                  prefixes={parsed.prefixes}
+                  loading={overviewLoading}
+                  error={overviewError}
+                  onRequest={requestOverview}
+                />
+              )}
+              {activeTab === 'source' && (
+                <SourceView
+                  source={parsed.source}
+                  errors={parsed.errors}
+                  truncated={parsed.sourceTruncated}
+                />
+              )}
+              {activeTab === 'resources' && (
+                <ResourceView quads={parsed.quads} prefixes={parsed.prefixes} />
+              )}
+              {activeTab === 'graph' && (
+                <GraphView
+                  quads={parsed.quads}
+                  prefixes={parsed.prefixes}
+                  fullModel={fullGraph?.quadLimit === graphQuadLimit ? fullGraph.model : null}
+                  quadLimit={graphQuadLimit}
+                  fullGraphLoading={fullGraphLoading}
+                  fullGraphError={fullGraphError}
+                  onRequestFullGraph={requestFullGraph}
+                />
+              )}
+              {activeTab === 'sparql' && (
+                <SparqlView
+                  prefixes={parsed.prefixes}
+                  result={sparqlResult}
+                  loading={sparqlLoading}
+                  error={sparqlError}
+                  onRun={runSparql}
+                />
+              )}
+            </Suspense>
           </section>
         </>
       )}
     </main>
+  );
+}
+
+function ViewLoading({ label }) {
+  return (
+    <div className="loading-status view-loading" role="status">
+      <span className="spinner" aria-hidden="true" />
+      <span>Loading {label === 'sparql' ? 'SPARQL' : label} view…</span>
+    </div>
   );
 }
 

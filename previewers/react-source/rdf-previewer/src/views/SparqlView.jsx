@@ -18,6 +18,7 @@ export default function SparqlView({ prefixes, result, loading, error, onRun }) 
     <div className="sparql-view">
       <div className="view-toolbar">
         <h2>SPARQL query</h2>
+        <span>Powered by <a href="https://comunica.dev/" target="_blank" rel="noopener noreferrer">Comunica</a></span>
         <span>Runs locally against the loaded RDF Store</span>
       </div>
       <form className="sparql-form" onSubmit={submit}>
