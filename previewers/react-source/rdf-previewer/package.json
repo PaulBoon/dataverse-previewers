@@ -9,6 +9,7 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@comunica/query-sparql-rdfjs": "2.10.2",
     "graphology": "0.26.0",
     "graphology-layout-forceatlas2": "0.10.1",
     "n3": "1.26.0",

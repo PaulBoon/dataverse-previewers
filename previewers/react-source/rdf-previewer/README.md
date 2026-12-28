@@ -1,7 +1,7 @@
 # Dataverse RDF Previewer
 
 A React-based previewer for RDF files hosted by Dataverse. It retrieves the file
-using Dataverse's external-tool parameters and renders it through four views:
+using Dataverse's external-tool parameters and renders it through five views:
 
 - **Overview** (default): counts unique subjects, predicates, and objects across
   all loaded quads, including those outside the Resources preview. The top ten
@@ -48,6 +48,9 @@ using Dataverse's external-tool parameters and renders it through four views:
   - **Search and jump**: search any node of the loaded graph model by label or full
     value; selecting a result reveals it if hidden, focuses it, and centers the view.
   - **Reset graph** discards expansions and revealed nodes.
+- **SPARQL**: run SELECT, ASK, DESCRIBE, and CONSTRUCT queries with Comunica
+  against the complete in-memory RDF Store. Query execution runs in the loading
+  worker and displayed output is capped at 1,000 rows.
 
 RDF parsing and the source model are powered by N3. The application is built with
 Vite and produces the stable `RDFPreview.html`, `rdf.js`, and `rdf.css` files
@@ -93,6 +96,7 @@ The React-independent logic lives in `src/core/`:
 - `graph.js` indexes graph models (labels, neighbors, `rdf:type` styling) and prepares,
   expands, and searches the Graphology graph used by Sigma.
 - `layout.worker.js` computes the force-directed node positions.
+- `sparql.js` executes and serializes bounded Comunica query results.
 - `model.test.js` verifies the parser/model behavior.
 
 

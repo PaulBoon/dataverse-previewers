@@ -7,12 +7,14 @@ import GraphView from './views/GraphView';
 import OverviewView from './views/OverviewView';
 import ResourceView from './views/ResourceView';
 import SourceView from './views/SourceView';
+import SparqlView from './views/SparqlView';
 
 const tabs = [
   { id: 'overview', label: 'Overview' },
   { id: 'resources', label: 'Resources' },
   { id: 'source', label: 'Source' },
   { id: 'graph', label: 'Graph' },
+  { id: 'sparql', label: 'SPARQL' },
 ];
 
 /** 
@@ -33,9 +35,13 @@ export default function RDFPreviewer() {
   const [graphQuadLimit, setGraphQuadLimit] = useState(MAX_VISIBLE_QUADS);
   const [fullGraphLoading, setFullGraphLoading] = useState(false);
   const [fullGraphError, setFullGraphError] = useState('');
+  const [sparqlResult, setSparqlResult] = useState(null);
+  const [sparqlLoading, setSparqlLoading] = useState(false);
+  const [sparqlError, setSparqlError] = useState('');
   const workerRef = useRef(null);
   const overviewRequestIdRef = useRef(0);
   const graphRequestIdRef = useRef(0);
+  const sparqlRequestIdRef = useRef(0);
 
   useEffect(() => {
     let worker;
@@ -72,6 +78,11 @@ export default function RDFPreviewer() {
           if (data.requestId !== graphRequestIdRef.current) return;
           setFullGraphError(data.message);
           setFullGraphLoading(false);
+        } else if (data.type === 'sparql' || data.type === 'sparql-error') {
+          if (data.requestId !== sparqlRequestIdRef.current) return;
+          if (data.type === 'sparql') setSparqlResult(data.result);
+          else setSparqlError(data.message);
+          setSparqlLoading(false);
         } else if (data.type === 'error') {
           fail(data.message);
         }
@@ -121,6 +132,20 @@ export default function RDFPreviewer() {
       setFullGraphLoading(true);
     } catch (reason) {
       setFullGraphError(reason instanceof Error ? reason.message : 'Could not request the force-directed graph.');
+    }
+  }
+
+  function runSparql(query) {
+    const requestId = ++sparqlRequestIdRef.current;
+    setSparqlResult(null);
+    setSparqlError('');
+    setSparqlLoading(true);
+    try {
+      if (!workerRef.current) throw new Error('The RDF background loader is no longer available.');
+      workerRef.current.postMessage({ type: 'sparql', requestId, query });
+    } catch (reason) {
+      setSparqlError(reason instanceof Error ? reason.message : 'Could not execute the SPARQL query.');
+      setSparqlLoading(false);
     }
   }
 
@@ -216,6 +241,15 @@ export default function RDFPreviewer() {
                 fullGraphLoading={fullGraphLoading}
                 fullGraphError={fullGraphError}
                 onRequestFullGraph={requestFullGraph}
+              />
+            )}
+            {activeTab === 'sparql' && (
+              <SparqlView
+                prefixes={parsed.prefixes}
+                result={sparqlResult}
+                loading={sparqlLoading}
+                error={sparqlError}
+                onRun={runSparql}
               />
             )}
           </section>

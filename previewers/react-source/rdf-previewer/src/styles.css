@@ -687,6 +687,146 @@ select {
   margin: 8px 0 12px;
 }
 
+/* SPARQLView */
+
+.sparql-form {
+  padding: 18px;
+  border-bottom: 1px solid #e1e7ea;
+}
+
+.sparql-label {
+  display: block;
+  margin-bottom: 7px;
+  color: #4c626f;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.sparql-form textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid #bdcbd1;
+  border-radius: 6px;
+  padding: 12px;
+  color: #263943;
+  background: #fbfcfd;
+  font: 14px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  outline: none;
+  tab-size: 2;
+}
+
+.sparql-form textarea:focus {
+  border-color: #0d83a8;
+  box-shadow: 0 0 0 3px rgba(13, 131, 168, 0.14);
+}
+
+.sparql-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+  color: #687b85;
+  font-size: 0.82rem;
+}
+
+.sparql-actions button {
+  border: 1px solid #086f91;
+  border-radius: 5px;
+  padding: 8px 15px;
+  background: #08789b;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.sparql-actions button:disabled {
+  border-color: #9fb6bf;
+  background: #9fb6bf;
+  cursor: default;
+}
+
+.sparql-result {
+  padding: 18px;
+}
+
+.sparql-result h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.sparql-result-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: #687b85;
+  font-size: 0.85rem;
+}
+
+.sparql-result-heading h3 {
+  color: #243d49;
+}
+
+.sparql-boolean {
+  display: inline-block;
+  margin-top: 12px;
+  border-radius: 5px;
+  padding: 7px 12px;
+  background: #fff0ef;
+  color: #9d2b24;
+  font-weight: 700;
+}
+
+.sparql-boolean-true {
+  background: #e9f7ef;
+  color: #21663b;
+}
+
+.sparql-table-frame {
+  overflow: auto;
+  border: 1px solid #dce4e7;
+  border-radius: 6px;
+}
+
+.sparql-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.sparql-table th,
+.sparql-table td {
+  max-width: 360px;
+  border-bottom: 1px solid #e6ecef;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.sparql-table th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: #f3f7f8;
+  color: #344955;
+}
+
+.sparql-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.sparql-table td {
+  color: #334955;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+.sparql-no-results {
+  color: #687b85 !important;
+  text-align: center;
+}
+
 .graph-relationships {
   margin: 4px 0 0;
   padding: 0;

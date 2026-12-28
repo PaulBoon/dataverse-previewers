@@ -2,11 +2,26 @@ import { fetchDataverseResponse } from './dataverse.js';
 import { loadRdfStream, MAX_QUADS, MAX_VISIBLE_QUADS } from './load.js';
 import { buildGraph } from './model.js';
 import { queryOverview, summarizeOverview } from './overview.js';
+import { executeSparql } from './sparql.js';
 
 let store;
 let overviewSummary;
 
 self.onmessage = async ({ data }) => {
+  if (data.type === 'sparql') {
+    try {
+      if (!store) throw new Error('The RDF Store is not ready.');
+      const result = await executeSparql(store, data.query);
+      self.postMessage({ type: 'sparql', requestId: data.requestId, result });
+    } catch (reason) {
+      self.postMessage({
+        type: 'sparql-error',
+        requestId: data.requestId,
+        message: reason instanceof Error ? reason.message : 'Could not execute the SPARQL query.',
+      });
+    }
+    return;
+  }
   if (data.type === 'overview') {
     const { requestId, classId, propertyPath, allProperties, valueLimit } = data;
     try {

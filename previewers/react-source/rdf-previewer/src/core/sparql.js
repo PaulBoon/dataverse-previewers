@@ -1,0 +1,57 @@
+import { QueryEngine } from '@comunica/query-sparql-rdfjs';
+
+const engine = new QueryEngine();
+
+export const MAX_SPARQL_RESULTS = 1_000;
+
+export async function executeSparql(store, query, limit = MAX_SPARQL_RESULTS) {
+  if (!query.trim()) throw new Error('Enter a SPARQL query.');
+
+  const output = await engine.query(query, { sources: [store] });
+  if (output.resultType === 'bindings') {
+    const metadata = await output.metadata();
+    const variables = metadata.variables.map((variable) => variable.value);
+    const bindings = await readLimited(await output.execute(), limit, (binding) => (
+      variables.map((variable) => {
+        const term = binding.get(variable);
+        return term ? serializeTerm(term) : null;
+      })
+    ));
+    return { type: 'bindings', variables, rows: bindings.items, truncated: bindings.truncated };
+  }
+  if (output.resultType === 'boolean') {
+    return { type: 'boolean', value: await output.execute() };
+  }
+  if (output.resultType === 'quads') {
+    const quads = await readLimited(await output.execute(), limit, (quad) => ({
+      subject: serializeTerm(quad.subject),
+      predicate: serializeTerm(quad.predicate),
+      object: serializeTerm(quad.object),
+      graph: serializeTerm(quad.graph),
+    }));
+    return { type: 'quads', rows: quads.items, truncated: quads.truncated };
+  }
+  if (output.resultType === 'void') return { type: 'void' };
+  throw new Error(`Unsupported SPARQL result type: ${output.resultType}`);
+}
+
+async function readLimited(stream, limit, serialize) {
+  const items = [];
+  for await (const item of stream) {
+    if (items.length === limit) {
+      stream.destroy();
+      return { items, truncated: true };
+    }
+    items.push(serialize(item));
+  }
+  return { items, truncated: false };
+}
+
+function serializeTerm(term) {
+  return {
+    termType: term.termType,
+    value: term.value,
+    ...(term.language ? { language: term.language } : {}),
+    ...(term.datatype ? { datatype: serializeTerm(term.datatype) } : {}),
+  };
+}

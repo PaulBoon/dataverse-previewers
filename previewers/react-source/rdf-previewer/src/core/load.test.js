@@ -94,6 +94,7 @@ test('loading worker defaults to 10,000 graph quads and honors larger limits wit
     };
     globalThis.self = {
       postMessage: (data) => parentPort.postMessage({ ...data, fetchCount }),
+      importScripts: () => {},
     };
     import(workerData.module).then(() => {
       parentPort.on('message', (data) => self.onmessage({ data }));
