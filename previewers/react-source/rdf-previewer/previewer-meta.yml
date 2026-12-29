@@ -1,20 +1,20 @@
 name: RDF-Previewer
 checkdir: ./src
-checksum: adef774a5309bab475f18cb2dcc659c33f7bc572406bfaa59f60947caa0c5094
+checksum: null
 build:
 - npm install
 - npm run build
 files:
 - ./dist/js/rdf.js
 - ./dist/js/rdf.worker.js
-- ./dist/js/GraphView.js
-- ./dist/js/SparqlView.js
-- ./dist/js/sparql.js
-- ./dist/js/index-browser.js
+- ./dist/js/rdf-GraphView.js
+- ./dist/js/rdf-SparqlView.js
+- ./dist/js/rdf-sparql.js
+- ./dist/js/rdf-index-browser.js
 - ./dist/js/rdfxml-parser.js
-- ./dist/js/jsonld-parser.js
+- ./dist/js/rdf-jsonld-parser.js
 - ./dist/js/rdf-parser-common.js
-- ./dist/js/jsonparse.js
-- ./dist/js/saxes.js
+- ./dist/js/rdf-jsonparse.js
+- ./dist/js/rdf-saxes.js
 - ./dist/css/rdf.css
 - ./dist/RDFPreview.html

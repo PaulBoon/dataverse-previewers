@@ -57,6 +57,7 @@ by Comunica. The Graph view is loaded when its tab is first selected; the
 SPARQL editor is loaded on tab selection and the Comunica engine is deferred
 until the first query runs. The application is built with Vite and produces `RDFPreview.html`,
 `rdf.js`, `rdf.css`, and stable-named lazy-loaded JavaScript chunks under `js/`.
+Every distributed JavaScript filename starts with `rdf`.
 Deploy all files under `dist/` together; the entry points are configured in `previewer-meta.yml`.
 
 The JavaScript distribution files are:
@@ -64,17 +65,17 @@ The JavaScript distribution files are:
 - `rdf.js`: the initial React application and the RDF loading logic.
 - `rdf.worker.js`: the background RDF worker, stored separately so it can load
   additional modules safely.
-- `GraphView.js`: Sigma and the Graph view; loaded only when the Graph tab is
+- `rdf-GraphView.js`: Sigma and the Graph view; loaded only when the Graph tab is
   first selected.
-- `SparqlView.js`: the SPARQL editor and results UI; loaded only when the
+- `rdf-SparqlView.js`: the SPARQL editor and results UI; loaded only when the
   SPARQL tab is first selected.
-- `sparql.js`: the small query integration module; loaded when the worker
+- `rdf-sparql.js`: the small query integration module; loaded when the worker
   receives the first SPARQL query.
-- `index-browser.js`: the large browser-specific Comunica engine bundle;
-  loaded by `sparql.js` only when that first query is executed.
-- `rdfxml-parser.js` and `jsonld-parser.js`: format-specific parser entry
+- `rdf-index-browser.js`: the large browser-specific Comunica engine bundle;
+  loaded by `rdf-sparql.js` only when that first query is executed.
+- `rdfxml-parser.js` and `rdf-jsonld-parser.js`: format-specific parser entry
   points, loaded by the RDF worker only for matching responses.
-- `rdf-parser-common.js`, `saxes.js`, and `jsonparse.js`: small parser
+- `rdf-parser-common.js`, `rdf-saxes.js`, and `rdf-jsonparse.js`: small parser
   dependencies loaded with the corresponding RDF/XML or JSON-LD parser.
 
 Consequently, opening the previewer does not download Graph or Comunica code.

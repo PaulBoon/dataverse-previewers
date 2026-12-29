@@ -1,5 +1,13 @@
+import { basename } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+
+function jsFileName(name) {
+  const file = basename(name);
+  return `js/${file.startsWith('rdf') ? '' : 'rdf-'}${file}`;
+}
+
+const jsChunkFileName = ({ name }) => jsFileName(`${name}.js`);
 
 export default defineConfig({
   plugins: [react()],
@@ -8,13 +16,13 @@ export default defineConfig({
     format: 'es',
     rollupOptions: {
       output: {
-        entryFileNames: 'js/[name].js',
+        entryFileNames: jsChunkFileName,
         chunkFileNames: (chunk) => {
           const modules = [chunk.facadeModuleId, ...chunk.moduleIds].filter(Boolean).join('\n');
           if (modules.includes('rdfxml-streaming-parser')) return 'js/rdfxml-parser.js';
-          if (modules.includes('jsonld-streaming-parser')) return 'js/jsonld-parser.js';
+          if (modules.includes('jsonld-streaming-parser')) return 'js/rdf-jsonld-parser.js';
           if (modules.includes('relative-to-absolute-iri')) return 'js/rdf-parser-common.js';
-          return 'js/[name].js';
+          return jsChunkFileName(chunk);
         },
       },
     },
@@ -26,10 +34,10 @@ export default defineConfig({
       input: 'RDFPreview.html',
       output: {
         entryFileNames: 'js/rdf.js',
-        chunkFileNames: 'js/[name].js',
+        chunkFileNames: jsChunkFileName,
         assetFileNames: (asset) => {
           if (asset.name?.endsWith('.css')) return 'css/rdf.css';
-          if (asset.name?.endsWith('.js')) return 'js/[name][extname]';
+          if (asset.name?.endsWith('.js')) return jsFileName(asset.name);
           return 'assets/[name][extname]';
         },
       },
