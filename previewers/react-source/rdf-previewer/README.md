@@ -97,7 +97,10 @@ The response is decoded and parsed incrementally in an inline Web Worker, keepin
 the UI responsive without requiring an extra deployed worker file. Quads are loaded
 into an N3 Store in that worker; reading stops and the response stream is cancelled
 at **200,000 distinct quads**. The header shows loading progress, the loaded count,
-and whether this limit was reached. Closing the preview terminates the worker.
+and whether this limit was reached. The Resources and Source tabs can be opened
+while the file loads and parses. Their placeholders also appear while the selected
+view is being prepared, even if the file has already loaded. The placeholders pulse
+gently unless reduced motion is enabled. Closing the preview terminates the worker.
 
 Resources and the circular Graph preview use only the **first 10,000 distinct
 quads**; filtering applies to that subset. Blank nodes expand only at their first

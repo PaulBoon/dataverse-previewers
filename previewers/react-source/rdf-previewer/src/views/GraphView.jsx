@@ -43,6 +43,7 @@ export default function GraphView({
     <div className="graph-view">
       <div className="view-toolbar">
         <h2>Graph</h2>
+        <span>Powered by <a href="https://www.sigmajs.org" target="_blank" rel="noopener noreferrer">Sigma.js</a></span>
         <label className="filter-control">
           <span>Layout</span>
           <select

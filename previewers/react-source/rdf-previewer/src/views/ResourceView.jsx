@@ -2,6 +2,25 @@ import { useMemo, useState } from 'react';
 
 import { groupBySubject, safeExternalUrl, termLabel } from '../core/model';
 
+export function ResourceSkeleton() {
+  return (
+    <div className="resource-view" aria-hidden="true">
+      <div className="view-toolbar"><h2>Resources</h2></div>
+      <div className="resource-list resource-skeleton">
+        {[1, 2, 3].map((card) => (
+          <div className="resource-card" key={card}>
+            <div className="resource-skeleton-heading"><span className="skeleton-line" /></div>
+            <div className="resource-skeleton-row">
+              <span className="skeleton-line" />
+              <span className="skeleton-line" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
  * @description Combines statements about a subject into a single card. 
  * Shows subject cards with shortened IRIs, linked resources, literals,

@@ -4,6 +4,22 @@ import 'prismjs/components/prism-json';
 import 'prismjs/components/prism-markup';
 import 'prismjs/components/prism-turtle';
 
+export function SourceSkeleton() {
+  return (
+    <div className="source-view" aria-hidden="true">
+      <div className="view-toolbar"><h2>Source</h2></div>
+      <div className="source-skeleton">
+        {[48, 65, 36, 76, 57, 42].map((width) => (
+          <div className="source-skeleton-row" key={width}>
+            <span className="skeleton-line" />
+            <span className="skeleton-line" style={{ width: `${width}%` }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function highlight(line, format) {
   const language = format === 'JSON-LD' ? 'json'
     : format === 'RDF/XML' ? 'markup'

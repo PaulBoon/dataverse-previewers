@@ -131,8 +131,13 @@ select {
   font-weight: 650;
 }
 
-.tabs button:hover {
+.tabs button:not(:disabled):hover {
   color: #12617d;
+}
+
+.tabs button:disabled {
+  color: #7b8b94;
+  cursor: default;
 }
 
 .tabs button.active {
@@ -164,6 +169,68 @@ select {
 .view-toolbar > span {
   color: #667a85;
   font-size: 0.85rem;
+}
+
+.skeleton-line {
+  display: block;
+  height: 12px;
+  border: 1px solid #d5dadd;
+  border-radius: 4px;
+  background: #f5f6f7;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-line {
+    background: #e3e7ea;
+    animation: skeleton-pulse 0.8s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.source-skeleton {
+  padding: 16px 18px;
+}
+
+.source-skeleton-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  min-height: 21px;
+}
+
+.source-skeleton-row .skeleton-line:first-child {
+  width: 18px;
+  justify-self: end;
+}
+
+.resource-skeleton {
+  padding-top: 16px;
+}
+
+.resource-skeleton-heading,
+.resource-skeleton-row {
+  padding: 12px 14px;
+}
+
+.resource-skeleton-heading {
+  border-bottom: 1px solid #e2e8eb;
+  background: #f5f6f7;
+}
+
+.resource-skeleton-heading .skeleton-line {
+  width: min(45%, 240px);
+}
+
+.resource-skeleton-row {
+  display: grid;
+  grid-template-columns: 22% 45%;
+  gap: 16px;
 }
 
 .filter-control {

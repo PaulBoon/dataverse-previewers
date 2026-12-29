@@ -1,11 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { DataFactory } from 'n3';
 
 import RdfWorker from './core/rdf.worker.js?worker';
 import { MAX_QUADS, MAX_VISIBLE_QUADS } from './core/load';
 import OverviewView from './views/OverviewView';
-import ResourceView from './views/ResourceView';
-import SourceView from './views/SourceView';
+import ResourceView, { ResourceSkeleton } from './views/ResourceView';
+import SourceView, { SourceSkeleton } from './views/SourceView';
 
 const GraphView = lazy(() => import('./views/GraphView'));
 const SparqlView = lazy(() => import('./views/SparqlView'));
@@ -184,9 +184,9 @@ export default function RDFPreviewer() {
         </div>
       )}
       {!loading && error && <Status title="Could not load RDF" message={error} isError />}
-      {!loading && !error && parsed && (
+      {!error && (loading || parsed) && (
         <>
-          <p className="preview-status" role="status">
+          {parsed && <p className="preview-status" role="status">
             {parsed.truncated && `Loading stopped at the ${MAX_QUADS.toLocaleString()}-quad Store limit. `}
             {parsed.totalQuads.toLocaleString()} quads loaded.
             {parsed.totalQuads > parsed.quads.length && (
@@ -199,7 +199,7 @@ export default function RDFPreviewer() {
                 </button>
               </>
             )}
-          </p>
+          </p>}
           <nav className="tabs" aria-label="RDF preview views">
             {tabs.map((tab) => (
               <button
@@ -207,13 +207,31 @@ export default function RDFPreviewer() {
                 key={tab.id}
                 className={activeTab === tab.id ? 'active' : ''}
                 aria-pressed={activeTab === tab.id}
+                disabled={loading && (tab.id === 'graph' || tab.id === 'sparql')}
                 onClick={() => setActiveTab(tab.id)}
               >
                 {tab.label}
               </button>
             ))}
           </nav>
-          <section className="view-panel">
+          {activeTab === 'resources' && (
+            <PreviewPanel loading={loading} Skeleton={ResourceSkeleton}>
+              {parsed && <ResourceView quads={parsed.quads} prefixes={parsed.prefixes} />}
+            </PreviewPanel>
+          )}
+          {activeTab === 'source' && (
+            <PreviewPanel loading={loading} Skeleton={SourceSkeleton}>
+              {parsed && (
+                <SourceView
+                  source={parsed.source}
+                  errors={parsed.errors}
+                  truncated={parsed.sourceTruncated}
+                  format={parsed.format}
+                />
+              )}
+            </PreviewPanel>
+          )}
+          {parsed && activeTab !== 'resources' && activeTab !== 'source' && <section className="view-panel">
             <Suspense fallback={<ViewLoading label={activeTab} />}>
               {activeTab === 'overview' && (
                 <OverviewView
@@ -223,17 +241,6 @@ export default function RDFPreviewer() {
                   error={overviewError}
                   onRequest={requestOverview}
                 />
-              )}
-              {activeTab === 'source' && (
-                <SourceView
-                  source={parsed.source}
-                  errors={parsed.errors}
-                  truncated={parsed.sourceTruncated}
-                  format={parsed.format}
-                />
-              )}
-              {activeTab === 'resources' && (
-                <ResourceView quads={parsed.quads} prefixes={parsed.prefixes} />
               )}
               {activeTab === 'graph' && (
                 <GraphView
@@ -256,10 +263,32 @@ export default function RDFPreviewer() {
                 />
               )}
             </Suspense>
-          </section>
+          </section>}
         </>
       )}
     </main>
+  );
+}
+
+function PreviewPanel({ loading, Skeleton, children }) {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (loading) return;
+    // Let the browser paint the skeleton before mounting the expensive view.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        startTransition(() => setReady(true));
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading]);
+
+  const busy = loading || !ready;
+  return (
+    <section className="view-panel" aria-busy={busy}>
+      {busy ? <Skeleton /> : children}
+    </section>
   );
 }
 
