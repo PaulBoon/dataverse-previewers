@@ -7,10 +7,24 @@ export function parserFormat(contentType) {
   return 'Turtle';
 }
 
+export function detectRdfFormat(contentType = '', sample = '') {
+  if (/rdf\+xml|application\/xml|text\/xml/i.test(contentType)) return 'RDF/XML';
+  if (/ld\+json|application\/json|\+json/i.test(contentType)) return 'JSON-LD';
+  if (/n-quads/i.test(contentType)) return 'N-Quads';
+  if (/trig/i.test(contentType)) return 'TriG';
+  if (/n-triples/i.test(contentType)) return 'N-Triples';
+  if (/turtle/i.test(contentType)) return 'Turtle';
+
+  const text = sample.replace(/^\uFEFF/, '').trimStart();
+  if (text.startsWith('{') || text.startsWith('[')) return 'JSON-LD';
+  if (text.startsWith('<') && /(?:<\?xml|rdf:RDF|RDF\b)/i.test(text)) return 'RDF/XML';
+  return 'Turtle';
+}
+
 export function diagnosticFromError(error) {
   // extracts a source line number from an N3 parser error message
   const lineMatch = error?.message?.match(/line\s+(\d+)(?:\s+at|[,:])/i);
-  const contextLine = error?.context?.line;
+  const contextLine = error?.context?.line ?? error?.line ?? error?.lineNumber;
   return {
     line: Number.isFinite(contextLine) ? contextLine : Number(lineMatch?.[1] ?? 1),
     message: error?.message ?? 'The RDF could not be parsed.',

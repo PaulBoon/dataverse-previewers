@@ -59,10 +59,11 @@ self.onmessage = async ({ data }) => {
     return;
   }
   try {
-    const { response, contentType, size } = await fetchDataverseResponse(data.search);
+    const { response, contentType, baseIRI, size } = await fetchDataverseResponse(data.search);
     self.postMessage({ type: 'metadata', contentType, size });
     const { store: loadedStore, ...result } = await loadRdfStream(response.body, {
       contentType,
+      baseIRI,
       onProgress: (progress) => self.postMessage({ type: 'progress', ...progress }),
     });
     store = loadedStore;

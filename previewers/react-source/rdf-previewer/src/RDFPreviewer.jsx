@@ -229,6 +229,7 @@ export default function RDFPreviewer() {
                   source={parsed.source}
                   errors={parsed.errors}
                   truncated={parsed.sourceTruncated}
+                  format={parsed.format}
                 />
               )}
               {activeTab === 'resources' && (

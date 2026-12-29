@@ -1,6 +1,6 @@
-import { Parser, Store } from 'n3';
+import { DataFactory, Parser, Store } from 'n3';
 
-import { commonPrefixes, diagnosticFromError, parserFormat } from './parse.js';
+import { commonPrefixes, detectRdfFormat, diagnosticFromError } from './parse.js';
 
 export const MAX_QUADS = 200_000;
 export const MAX_VISIBLE_QUADS = 10_000;
@@ -8,15 +8,18 @@ export const MAX_SOURCE_CHARS = 1_000_000;
 export const MAX_SOURCE_LINES = 10_000;
 const CHUNK_CHARS = 8_192;
 
-export async function loadRdfStream(stream, { contentType = '', onProgress = () => {} } = {}) {
+export async function loadRdfStream(
+  stream,
+  { contentType = '', baseIRI = '', onProgress = () => {} } = {},
+) {
   const store = new Store();
   const quads = [];
   const prefixes = { ...commonPrefixes };
   const errors = [];
   const reader = stream.getReader();
   const decoder = new TextDecoder();
-  const listeners = {};
-  const limitReached = new Error('Preview limit reached');
+  let parser;
+  let format;
   let source = '';
   let sourceLines = 1;
   let sourceTruncated = false;
@@ -26,32 +29,21 @@ export async function loadRdfStream(stream, { contentType = '', onProgress = () 
   let finished = false;
   let lastProgress = 0;
 
-  const parser = new Parser({ format: parserFormat(contentType) });
-  // N3 accepts an event-based input stream; adapt decoded browser chunks without Node streams.
-  parser.parse({
-    on(event, listener) {
-      listeners[event] = listener;
-      return this;
-    },
-  }, (error, quad) => {
-    if (error) {
-      errors.push(diagnosticFromError(error));
-    } else if (quad) {
-      if (store.addQuad(quad)) {
-        totalQuads++;
-        if (quads.length < MAX_VISIBLE_QUADS) quads.push(quad.toJSON());
-      }
-      if (totalQuads === MAX_QUADS) {
-        truncated = true;
-        throw limitReached;
-      }
-    }
-  }, (prefix, term) => {
-    prefixes[prefix] = term.value;
-  });
+  function onQuad(quad) {
+    if (truncated) return;
+    const normalized = DataFactory.fromQuad(quad);
+    if (!store.addQuad(normalized)) return;
+    totalQuads++;
+    if (quads.length < MAX_VISIBLE_QUADS) quads.push(normalized.toJSON());
+    if (totalQuads === MAX_QUADS) truncated = true;
+  }
 
-  function write(text) {
-    for (let offset = 0; offset < text.length && !errors.length; offset += CHUNK_CHARS) {
+  function onPrefix(prefix, term) {
+    prefixes[prefix] = term.value;
+  }
+
+  async function write(text) {
+    for (let offset = 0; offset < text.length && !errors.length && !truncated; offset += CHUNK_CHARS) {
       const chunk = text.slice(offset, offset + CHUNK_CHARS);
       if (!sourceTruncated && totalQuads < MAX_VISIBLE_QUADS && source.length < MAX_SOURCE_CHARS
         && sourceLines <= MAX_SOURCE_LINES) {
@@ -64,24 +56,43 @@ export async function loadRdfStream(stream, { contentType = '', onProgress = () 
       } else {
         sourceTruncated = true;
       }
-      listeners.data(chunk);
+
+      if (!parser) {
+        parser = await createParser({
+          contentType,
+          sample: chunk,
+          baseIRI,
+          onQuad,
+          onPrefix,
+        });
+        format = parser.format;
+      }
+      await parser.write(chunk);
     }
   }
 
   onProgress({ quads: 0, bytes: 0 });
   try {
-    while (!errors.length) {
+    while (!errors.length && !truncated) {
       const { value, done } = await reader.read();
       if (done) {
         finished = true;
-        write(decoder.decode());
-        // Even an empty document needs a data event to initialize the N3 lexer.
-        listeners.data(' ');
-        listeners.end();
+        await write(decoder.decode());
+        if (!parser) {
+          parser = await createParser({
+            contentType,
+            sample: '',
+            baseIRI,
+            onQuad,
+            onPrefix,
+          });
+          format = parser.format;
+        }
+        if (!truncated) await parser.end();
         break;
       }
       bytes += value.byteLength;
-      write(decoder.decode(value, { stream: true }));
+      await write(decoder.decode(value, { stream: true }));
       const now = Date.now();
       if (now - lastProgress >= 100) {
         onProgress({ quads: totalQuads, bytes });
@@ -89,7 +100,7 @@ export async function loadRdfStream(stream, { contentType = '', onProgress = () 
       }
     }
   } catch (error) {
-    if (error !== limitReached) throw error;
+    errors.push(diagnosticFromError(error));
   } finally {
     try {
       if (!finished) {
@@ -98,6 +109,7 @@ export async function loadRdfStream(stream, { contentType = '', onProgress = () 
       }
     } finally {
       reader.releaseLock();
+      parser?.destroy();
     }
   }
   onProgress({ quads: totalQuads, bytes });
@@ -107,10 +119,97 @@ export async function loadRdfStream(stream, { contentType = '', onProgress = () 
     quads,
     totalQuads,
     prefixes,
+    format: format ?? detectRdfFormat(contentType),
     errors,
     truncated,
     source,
     sourceTruncated,
     bytes,
+  };
+}
+
+async function createParser({ contentType, sample, baseIRI, onQuad, onPrefix }) {
+  const format = detectRdfFormat(contentType, sample);
+
+  if (format === 'RDF/XML') {
+    const { RdfXmlParser } = await import('rdfxml-streaming-parser');
+    return streamAdapter(
+      new RdfXmlParser({ baseIRI, strict: true, trackPosition: true }),
+      format,
+      onQuad,
+    );
+  }
+
+  if (format === 'JSON-LD') {
+    const { JsonLdParser } = await import('jsonld-streaming-parser');
+    return streamAdapter(
+      new JsonLdParser({
+        baseIRI,
+        streamingProfile: false,
+        ignoreMissingContextLinkHeader: true,
+        documentLoader: {
+          async load(url) {
+            throw new Error(`Remote JSON-LD contexts are disabled: ${url}`);
+          },
+        },
+      }),
+      format,
+      onQuad,
+    );
+  }
+
+  const listeners = {};
+  const parser = new Parser({ format, baseIRI });
+  parser.parse({
+    on(event, listener) {
+      listeners[event] = listener;
+      return this;
+    },
+  }, (error, quad) => {
+    if (error) throw error;
+    if (quad) onQuad(quad);
+  }, onPrefix);
+
+  return {
+    format,
+    async write(text) {
+      listeners.data(text);
+    },
+    async end() {
+      listeners.end();
+    },
+    destroy() {},
+  };
+}
+
+function streamAdapter(parser, format, onQuad) {
+  let streamError;
+  parser.on('data', onQuad);
+  parser.on('error', (error) => {
+    streamError = error;
+  });
+
+  function execute(operation) {
+    streamError = undefined;
+    return new Promise((resolve, reject) => {
+      operation((error) => {
+        const reason = error ?? streamError;
+        if (reason) reject(reason);
+        else resolve();
+      });
+    });
+  }
+
+  return {
+    format,
+    write(text) {
+      return execute((callback) => parser.write(text, callback));
+    },
+    end() {
+      return execute((callback) => parser.end(callback));
+    },
+    destroy() {
+      parser.destroy();
+    },
   };
 }

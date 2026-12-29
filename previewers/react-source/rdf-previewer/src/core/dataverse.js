@@ -80,6 +80,7 @@ export async function fetchDataverseResponse(search) {
   return {
     response,
     contentType: (response.headers.get('content-type') ?? '').split(';', 1)[0].trim(),
+    baseIRI: response.url || file.url,
     size: Number.isFinite(headerSize) ? headerSize : null,
   };
 }

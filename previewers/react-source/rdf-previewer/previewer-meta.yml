@@ -6,5 +6,15 @@ build:
 - npm run build
 files:
 - ./dist/js/rdf.js
+- ./dist/js/rdf.worker.js
+- ./dist/js/GraphView.js
+- ./dist/js/SparqlView.js
+- ./dist/js/sparql.js
+- ./dist/js/index-browser.js
+- ./dist/js/rdfxml-parser.js
+- ./dist/js/jsonld-parser.js
+- ./dist/js/rdf-parser-common.js
+- ./dist/js/jsonparse.js
+- ./dist/js/saxes.js
 - ./dist/css/rdf.css
 - ./dist/RDFPreview.html

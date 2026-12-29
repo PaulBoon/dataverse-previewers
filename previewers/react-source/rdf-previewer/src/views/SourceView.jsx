@@ -1,15 +1,20 @@
 import { useMemo } from 'react';
 import Prism from 'prismjs';
+import 'prismjs/components/prism-json';
+import 'prismjs/components/prism-markup';
 import 'prismjs/components/prism-turtle';
 
-function highlight(line) {
-  return Prism.highlight(line || ' ', Prism.languages.turtle, 'turtle');
+function highlight(line, format) {
+  const language = format === 'JSON-LD' ? 'json'
+    : format === 'RDF/XML' ? 'markup'
+      : 'turtle';
+  return Prism.highlight(line || ' ', Prism.languages[language], language);
 }
 
 /**
  * @description Syntax-highlighted Turtle/RDF with inline parse errors.
  */
-export default function SourceView({ source, errors, truncated }) {
+export default function SourceView({ source, errors, truncated, format }) {
   const lines = useMemo(() => source.split('\n'), [source]);
   const errorsByLine = useMemo(() => {
     const result = new Map();
@@ -70,7 +75,7 @@ export default function SourceView({ source, errors, truncated }) {
                   {lineErrors.length ? '!' : ''}
                 </span>
                 <span className="line-number" aria-hidden="true">{lineNumber}</span>
-                <code dangerouslySetInnerHTML={{ __html: highlight(line) }} />
+                <code dangerouslySetInnerHTML={{ __html: highlight(line, format) }} />
               </li>
             );
           })}

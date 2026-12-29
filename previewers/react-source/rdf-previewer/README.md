@@ -72,6 +72,10 @@ The JavaScript distribution files are:
   receives the first SPARQL query.
 - `index-browser.js`: the large browser-specific Comunica engine bundle;
   loaded by `sparql.js` only when that first query is executed.
+- `rdfxml-parser.js` and `jsonld-parser.js`: format-specific parser entry
+  points, loaded by the RDF worker only for matching responses.
+- `rdf-parser-common.js`, `saxes.js`, and `jsonparse.js`: small parser
+  dependencies loaded with the corresponding RDF/XML or JSON-LD parser.
 
 Consequently, opening the previewer does not download Graph or Comunica code.
 Opening the SPARQL tab downloads only its editor; Comunica is not downloaded
@@ -79,7 +83,12 @@ until the user runs a query. The stable filenames make the files easier to
 deploy alongside the external previewer, but deployments must replace the
 complete `dist/` directory so all lazy-loaded files stay in sync.
 
-Note that the formats are limited to what the N3 library can parse, so it is Turtle and other formats (N-Triple, N-Quads, TriG) but no RDF/XML or JSON-LD support yet!
+Supported RDF formats are Turtle, N-Triples, N-Quads, TriG, RDF/XML, and JSON-LD.
+The format is selected from the response content type, with basic content sniffing
+when the server returns a generic or missing type. Relative IRIs use the final
+response URL as their base. JSON-LD remote contexts are disabled: inline contexts
+work, but a context URL produces a clear parse diagnostic instead of triggering
+an additional network request.
 
 ## Large files
 
@@ -114,6 +123,7 @@ The React-independent logic lives in `src/core/`:
 - `dataverse.js` resolves callback or direct parameters and retrieves the file.
 - `parse.js` parses RDF with N3 and returns quads, prefixes, and diagnostics.
 - `load.js` streams decoded RDF into a capped Store and prepares bounded view data.
+  It lazily selects N3, RDF/XML, or JSON-LD parsing based on the response.
 - `rdf.worker.js` retrieves and parses the file off the main thread.
 - `model.js` groups resources, formats RDF terms, and builds graph data.
 - `graph.js` indexes graph models (labels, neighbors, `rdf:type` styling) and prepares,

@@ -19,6 +19,77 @@ function textStream(...chunks) {
   });
 }
 
+test('streams RDF/XML with base-relative IRIs and format metadata', async () => {
+  const source = `<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:ex="https://example.org/vocab#">
+  <rdf:Description rdf:about="resource">
+    <ex:name xml:lang="en">Ada</ex:name>
+  </rdf:Description>
+</rdf:RDF>`;
+  const result = await loadRdfStream(textStream(source), {
+    contentType: 'application/rdf+xml',
+    baseIRI: 'https://example.org/data/file.rdf',
+  });
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.format, 'RDF/XML');
+  assert.equal(result.totalQuads, 1);
+  assert.equal(result.quads[0].subject.value, 'https://example.org/data/resource');
+  assert.equal(result.quads[0].object.value, 'Ada');
+  assert.equal(result.quads[0].object.language, 'en');
+});
+
+test('streams JSON-LD and sniffs the format when the MIME type is generic', async () => {
+  const source = `{
+    "@context": {
+      "ex": "https://example.org/vocab#"
+    },
+    "@id": "resource",
+    "ex:name": "Ada",
+    "ex:score": {
+      "@value": 7,
+      "@type": "http://www.w3.org/2001/XMLSchema#integer"
+    }
+  }`;
+  const result = await loadRdfStream(textStream(source.slice(0, 17), source.slice(17)), {
+    contentType: 'application/octet-stream',
+    baseIRI: 'https://example.org/data/file.jsonld',
+  });
+
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.format, 'JSON-LD');
+  assert.equal(result.totalQuads, 2);
+  assert.equal(result.quads[0].subject.value, 'https://example.org/data/resource');
+  assert.ok(result.quads.some(({ object }) => object.value === '7'));
+});
+
+test('reports malformed RDF/XML and JSON-LD as parse diagnostics', async () => {
+  const xml = await loadRdfStream(textStream(
+    '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description></rdf:RDF>',
+  ), { contentType: 'application/rdf+xml' });
+  assert.equal(xml.errors.length, 1);
+  assert.ok(xml.errors[0].line >= 1);
+
+  const json = await loadRdfStream(textStream('{"@context": {'), {
+    contentType: 'application/ld+json',
+  });
+  assert.equal(json.errors.length, 1);
+  assert.ok(json.errors[0].line >= 1);
+});
+
+test('does not fetch remote JSON-LD contexts', async () => {
+  const result = await loadRdfStream(textStream(JSON.stringify({
+    '@context': 'https://attacker.example/context.jsonld',
+    '@id': 'https://example.org/resource',
+    name: 'Ada',
+  })), { contentType: 'application/ld+json' });
+
+  assert.equal(result.totalQuads, 0);
+  assert.equal(result.errors.length, 1);
+  assert.match(result.errors[0].message, /Remote JSON-LD contexts are disabled/);
+});
+
 test('streams split UTF-8, prefixes, literals, blank nodes and named graphs without losing term types', async () => {
   const text = '@prefix ex: <https://example.org/> .\n'
     + 'ex:graph { ex:a ex:p "café"@fr; ex:q _:b . _:b ex:p "7"^^ex:number . }';
