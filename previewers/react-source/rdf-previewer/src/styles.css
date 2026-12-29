@@ -326,6 +326,11 @@ select {
   white-space: nowrap;
 }
 
+.overview-property-types {
+  display: block;
+  margin-top: 2px;
+}
+
 .overview-facet > ol > li button:hover:not(:disabled),
 .overview-facet > ol > li button[aria-pressed="true"] {
   background: #e9f5f9;

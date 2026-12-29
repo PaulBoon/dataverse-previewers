@@ -118,6 +118,31 @@ test('follows structured property paths to the properties of distinct linked res
   assert.deepEqual(missing.properties, []);
 });
 
+test('reports distinct property value types within the current class and link path', () => {
+  const { quads, errors } = parseRdf(`
+    <urn:alice> a <urn:Person>; <urn:label> "Alice"@en; <urn:link> <urn:details> .
+    <urn:bob> a <urn:Person>; <urn:label> "Bob"@en .
+    <urn:details> <urn:label> "123", 123, <urn:other>, [] .
+    <urn:other> <urn:label> true .
+  `);
+  assert.deepEqual(errors, []);
+  const store = new Store(quads);
+  const summary = summarizeOverview(store);
+  const labelTypes = (facets) => {
+    const { datatypes, resourceKinds } = facets.properties.find(({ id }) => id === 'urn:label');
+    return [datatypes, resourceKinds];
+  };
+  const xsd = 'http://www.w3.org/2001/XMLSchema#';
+  const langString = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#langString';
+  assert.deepEqual(labelTypes(queryOverview(store, summary, null, [])), [
+    [langString, `${xsd}boolean`, `${xsd}integer`, `${xsd}string`], ['BlankNode', 'NamedNode'],
+  ]);
+  assert.deepEqual(labelTypes(queryOverview(store, summary, 'urn:Person', [])), [[langString], []]);
+  assert.deepEqual(labelTypes(queryOverview(store, summary, 'urn:Person', ['urn:link'], true)), [
+    [`${xsd}integer`, `${xsd}string`], ['BlankNode', 'NamedNode'],
+  ]);
+});
+
 test('expands properties beyond the top ten without changing the property path or literal selection', () => {
   const { quads } = parseRdf(`
     <urn:alice> a <urn:Person>; <urn:profile> <urn:details> .

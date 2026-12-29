@@ -1,5 +1,7 @@
-import { termLabel } from '../core/model';
+import { shortenIri, termLabel } from '../core/model';
 import { FACET_LIMIT } from '../core/overview';
+
+const resourceKindLabels = { NamedNode: 'IRI', BlankNode: 'Blank node', Quad: 'Quoted triple' };
 
 export default function OverviewView({ data, prefixes, loading, error, onRequest }) {
   const { summary, facets } = data ?? {};
@@ -71,7 +73,8 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
                         <li key={id}>
                           <span>
                             <code>{`"${term.value}"`}</code>
-                            {term.language ? ` @${term.language}` : <> <small title={term.datatype.value}>{termLabel(term.datatype, prefixes)}</small></>}
+                            {term.language && ` @${term.language}`}{' '}
+                            <small title={term.datatype.value}>{termLabel(term.datatype, prefixes)}</small>
                           </span>
                           <strong>{count.toLocaleString()}</strong>
                         </li>
@@ -132,10 +135,20 @@ function Facet({ title, scope, entries, empty, selected, onSelect, onAction, act
       {scope}
       {entries.length ? (
         <ol>
-          {entries.map(({ id, term, count }) => (
+          {entries.map(({ id, term, count, datatypes, resourceKinds }) => (
             <li key={id}>
               <button type="button" aria-pressed={id === selected} disabled={loading} onClick={() => onSelect(id)} title={term.value}>
-                <span>{termLabel(term, prefixes)}</span>
+                <span>
+                  {termLabel(term, prefixes)}
+                  {datatypes && (
+                    <small className="overview-property-types" title={datatypes.join(', ') || undefined}>
+                      {[
+                        ...datatypes.map((iri) => shortenIri(iri, prefixes)),
+                        ...resourceKinds.map((kind) => resourceKindLabels[kind] ?? kind),
+                      ].join(', ')}
+                    </small>
+                  )}
+                </span>
                 <strong>{count.toLocaleString()}</strong>
               </button>
             </li>

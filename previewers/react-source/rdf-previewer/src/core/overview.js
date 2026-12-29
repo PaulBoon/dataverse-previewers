@@ -7,11 +7,29 @@ function countTerm(counts, term) {
   else counts.set(term.id, { term, count: 1 });
 }
 
+function countProperty(properties, predicate, object) {
+  let entry = properties.get(predicate.id);
+  if (!entry) {
+    entry = { term: predicate, count: 0, datatypes: new Set(), resourceKinds: new Set() };
+    properties.set(predicate.id, entry);
+  }
+  entry.count++;
+  if (object.termType === 'Literal') entry.datatypes.add(object.datatype.value);
+  else entry.resourceKinds.add(object.termType);
+}
+
 function topEntries(entries, limit = FACET_LIMIT) {
   return [...entries.values()]
     .sort((a, b) => b.count - a.count || a.term.id.localeCompare(b.term.id))
     .slice(0, limit)
     .map(({ term, count }) => ({ id: term.id, term: term.toJSON(), count }));
+}
+
+function topProperties(properties, limit) {
+  return topEntries(properties, limit).map((entry) => {
+    const { datatypes, resourceKinds } = properties.get(entry.id);
+    return { ...entry, datatypes: [...datatypes].sort(), resourceKinds: [...resourceKinds].sort() };
+  });
 }
 
 export function summarizeOverview(store) {
@@ -22,7 +40,7 @@ export function summarizeOverview(store) {
   for (const { subject, predicate, object } of store) {
     subjects.add(subject.id);
     objects.add(object.id);
-    countTerm(properties, predicate);
+    countProperty(properties, predicate, object);
     if (predicate.value === RDF_TYPE && (object.termType === 'NamedNode' || object.termType === 'BlankNode')) {
       if (!classes.has(object.id)) classes.set(object.id, { term: object, members: new Set() });
       classes.get(object.id).members.add(subject.id);
@@ -33,7 +51,7 @@ export function summarizeOverview(store) {
     predicates: properties.size,
     objects: objects.size,
     classes: topEntries([...classes.values()].map(({ term, members }) => ({ term, count: members.size }))),
-    properties: topEntries(properties),
+    properties: topProperties(properties),
   };
 }
 
@@ -74,9 +92,9 @@ export function queryOverview(store, summary, classId, propertyPath, allProperti
   let propertyCount = summary.predicates;
   if (subjects !== null || allProperties) {
     const counts = new Map();
-    for (const { predicate } of matchingQuads(null)) countTerm(counts, predicate);
+    for (const { predicate, object } of matchingQuads(null)) countProperty(counts, predicate, object);
     propertyCount = counts.size;
-    properties = topEntries(counts, allProperties ? Infinity : FACET_LIMIT);
+    properties = topProperties(counts, allProperties ? Infinity : FACET_LIMIT);
   }
   return {
     classId, path, propertyId, properties, propertyCount, allProperties,
