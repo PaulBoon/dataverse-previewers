@@ -50,8 +50,9 @@ using Dataverse's external-tool parameters and renders it through five views:
   - **Search and jump**: search any node of the loaded graph model by label or full
     value; selecting a result reveals it if hidden, focuses it, and centers the view.
   - **Reset graph** discards expansions and revealed nodes.
-- **SPARQL**: run SELECT, ASK, DESCRIBE, and CONSTRUCT queries with Comunica
-  against the complete in-memory RDF Store. Query execution runs in the loading
+- **SPARQL**: write queries in a syntax-highlighted editor and run SELECT, ASK,
+  DESCRIBE, and CONSTRUCT queries with Comunica against the complete in-memory
+  RDF Store. Query execution runs in the loading
   worker and displayed output is capped at 1,000 rows.
 
 RDF parsing and the source model are powered by N3. SPARQL queries are powered

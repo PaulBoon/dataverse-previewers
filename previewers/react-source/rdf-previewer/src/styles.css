@@ -779,22 +779,71 @@ select {
   font-weight: 650;
 }
 
-.sparql-form textarea {
-  width: 100%;
-  resize: vertical;
+.sparql-editor {
+  position: relative;
+  display: block;
+  border-radius: 6px;
+  background: #fbfcfd;
+}
+
+.sparql-editor textarea,
+.sparql-highlight {
+  display: block;
   border: 1px solid #bdcbd1;
   border-radius: 6px;
   padding: 12px;
-  color: #263943;
-  background: #fbfcfd;
   font: 14px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-  outline: none;
   tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow: auto;
+  scrollbar-gutter: stable;
 }
 
-.sparql-form textarea:focus {
+.sparql-editor textarea {
+  position: relative;
+  width: 100%;
+  margin: 0;
+  resize: vertical;
+  color: transparent;
+  caret-color: #263943;
+  background: transparent;
+  outline: none;
+}
+
+.sparql-editor textarea::selection {
+  color: #263943;
+  background: #d3ecf5;
+}
+
+.sparql-editor textarea:focus {
   border-color: #0d83a8;
   box-shadow: 0 0 0 3px rgba(13, 131, 168, 0.14);
+}
+
+.sparql-highlight {
+  position: absolute;
+  inset: 0;
+  border-color: transparent;
+  color: #263943;
+  pointer-events: none;
+}
+
+.sparql-highlight .token.variable {
+  color: #075c78;
+}
+
+@media (forced-colors: active) {
+  .sparql-highlight {
+    display: none;
+  }
+
+  .sparql-editor textarea {
+    color: FieldText;
+    background: Field;
+    caret-color: auto;
+    outline: revert;
+  }
 }
 
 .sparql-actions {

@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import Prism from 'prismjs';
+import 'prismjs/components/prism-turtle';
+import 'prismjs/components/prism-sparql';
 
 const DEFAULT_QUERY = `SELECT ?subject ?predicate ?object
 WHERE {
@@ -8,6 +11,10 @@ LIMIT 100`;
 
 export default function SparqlView({ prefixes, result, loading, error, onRun }) {
   const [query, setQuery] = useState(DEFAULT_QUERY);
+  const highlightRef = useRef(null);
+  const highlightedQuery = useMemo(() => (
+    Prism.highlight(query.endsWith('\n') ? `${query}\n` : query, Prism.languages.sparql, 'sparql')
+  ), [query]);
 
   function submit(event) {
     event.preventDefault();
@@ -24,13 +31,25 @@ export default function SparqlView({ prefixes, result, loading, error, onRun }) 
       <form className="sparql-form" onSubmit={submit}>
         <label>
           <span className="sparql-label">Query</span>
-          <textarea
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            spellCheck="false"
-            rows={10}
-            aria-describedby="sparql-help"
-          />
+          <span className="sparql-editor">
+            <span
+              ref={highlightRef}
+              className="sparql-highlight"
+              aria-hidden="true"
+              dangerouslySetInnerHTML={{ __html: highlightedQuery }}
+            />
+            <textarea
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onScroll={({ currentTarget }) => {
+                highlightRef.current.scrollTop = currentTarget.scrollTop;
+                highlightRef.current.scrollLeft = currentTarget.scrollLeft;
+              }}
+              spellCheck="false"
+              rows={10}
+              aria-describedby="sparql-help"
+            />
+          </span>
         </label>
         <div className="sparql-actions">
           <button type="submit" disabled={loading || !query.trim()}>
