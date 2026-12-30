@@ -107,6 +107,7 @@
   "overview.noProperties": "Geen eigenschappen gevonden.",
   "overview.values": "Waarden",
   "overview.valueCount": "$1: $2 van $3 verschillende waarden getoond",
+  "overview.undescribedValueCount": "$1: waarden zonder beschrijving in de geladen gegevens ($2 van $3)",
   "overview.noValues": "Geen waarden in deze selectie.",
   "overview.blankNodes": "Blank nodes",
   "overview.showMore": "Toon $1 meer",

@@ -107,6 +107,7 @@
   "overview.noProperties": "Keine Eigenschaften gefunden.",
   "overview.values": "Werte",
   "overview.valueCount": "$1: $2 von $3 verschiedenen Werten angezeigt",
+  "overview.undescribedValueCount": "$1: Werte ohne Beschreibung in den geladenen Daten ($2 von $3)",
   "overview.noValues": "Keine Werte in dieser Auswahl.",
   "overview.blankNodes": "Leere Knoten",
   "overview.showMore": "$1 weitere anzeigen",

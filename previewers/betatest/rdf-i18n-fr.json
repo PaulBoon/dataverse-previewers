@@ -107,6 +107,7 @@
   "overview.noProperties": "Aucune propriété trouvée.",
   "overview.values": "Valeurs",
   "overview.valueCount": "$1 : $2 sur $3 valeurs distinctes affichées",
+  "overview.undescribedValueCount": "$1 : valeurs non décrites dans les données chargées ($2 sur $3)",
   "overview.noValues": "Aucune valeur dans cette sélection.",
   "overview.blankNodes": "Nœuds anonymes",
   "overview.showMore": "Afficher $1 de plus",

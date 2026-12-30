@@ -107,6 +107,7 @@
   "overview.noProperties": "No se encontraron propiedades.",
   "overview.values": "Valores",
   "overview.valueCount": "$1: se muestran $2 de $3 valores distintos",
+  "overview.undescribedValueCount": "$1: valores sin descripción en los datos cargados ($2 de $3)",
   "overview.noValues": "No hay valores en esta selección.",
   "overview.blankNodes": "Nodos en blanco",
   "overview.showMore": "Mostrar $1 más",
