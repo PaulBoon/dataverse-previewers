@@ -13,9 +13,10 @@ using Dataverse's external-tool parameters and renders it through five views:
   blank nodes counted together in one row. Use **Show more** below the list to
   load up to ten additional values at a time. If a property has no literal
   values and links to resources described in the file, the property list
-  switches to the outgoing properties of those resources. Links that only point
-  to undescribed resources, such as license or vocabulary IRIs, are listed as
-  values instead.
+  switches to the outgoing properties of those resources. If some linked
+  resources have no outgoing statements in the loaded data, **Values** lists
+  them alongside the linked properties. If none are described, **Values**
+  lists all the links without drilling down.
   Use the path above the list to return to an earlier level. If more than ten
   properties are available, **All properties** expands the list without changing
   the class, path, or property selection.

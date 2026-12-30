@@ -107,6 +107,7 @@
   "overview.noProperties": "لم يتم العثور على خصائص.",
   "overview.values": "القيم",
   "overview.valueCount": "$1: عرض $2 من أصل $3 قيمة مختلفة",
+  "overview.undescribedValueCount": "$1: القيم غير الموصوفة في البيانات المحمّلة ($2 من أصل $3)",
   "overview.noValues": "لا توجد قيم في هذا التحديد.",
   "overview.blankNodes": "عقد فارغة",
   "overview.showMore": "عرض $1 أخرى",

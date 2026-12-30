@@ -170,6 +170,7 @@ test('follows structured property paths to the properties of distinct linked res
     ['urn:anonymous', 2], ['urn:name', 2], ['urn:address', 1], ['urn:missing', 1],
   ]);
   assert.equal(profile.propertyId, null);
+  assert.equal(profile.valueCount, 0);
 
   const city = queryOverview(store, summary, 'urn:Person', ['urn:profile', 'urn:address', 'urn:city']);
   assert.deepEqual(city.path.map(({ id }) => id), ['urn:profile', 'urn:address']);
@@ -187,6 +188,32 @@ test('follows structured property paths to the properties of distinct linked res
   const anonymous = queryOverview(store, summary, 'urn:Person', ['urn:profile', 'urn:anonymous']);
   assert.equal(anonymous.propertyId, 'urn:anonymous');
   assert.deepEqual(anonymous.values.map(({ term, count }) => [term.termType, count]), [['BlankNode', 2]]);
+});
+
+test('drills into described targets and ranks only the remaining values within the selected class', () => {
+  const { quads, errors } = parseRdf(`
+    <urn:a> a <urn:Person>; <urn:link> <urn:local>, <urn:external>, _:details, [] .
+    <urn:b> a <urn:Person>; <urn:link> <urn:external> .
+    <urn:c> a <urn:Other>; <urn:link> <urn:outside> .
+    <urn:local> <urn:name> "Local" .
+    _:details <urn:name> "Details" .
+  `);
+  assert.deepEqual(errors, []);
+  const store = new Store(quads);
+  const summary = summarizeOverview(store);
+  const links = queryOverview(store, summary, 'urn:Person', ['urn:link'], false, 1);
+  assert.deepEqual(links.path.map(({ id }) => id), ['urn:link']);
+  assert.equal(links.propertyId, null);
+  assert.deepEqual(links.properties.map(({ id, count }) => [id, count]), [['urn:name', 2]]);
+  assert.equal(links.valueCount, 2);
+  assert.deepEqual(links.values.map(({ id, count }) => [id, count]), [['urn:external', 2]]);
+
+  const expanded = queryOverview(store, summary, 'urn:Person', ['urn:link'], true, 2);
+  assert.deepEqual(expanded.values.map(({ term, count }) => [term.termType, count]), [
+    ['NamedNode', 2], ['BlankNode', 1],
+  ]);
+  const names = queryOverview(store, summary, 'urn:Person', ['urn:link', 'urn:name']);
+  assert.deepEqual(names.values.map(({ term }) => term.value), ['Details', 'Local']);
 });
 
 test('reports distinct property value types within the current class and link path', () => {

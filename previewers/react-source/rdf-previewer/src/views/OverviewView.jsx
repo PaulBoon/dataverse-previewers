@@ -9,6 +9,7 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
   const { summary, facets } = data ?? {};
   const selectedClass = summary?.classes.find(({ id }) => id === facets.classId);
   const selectedProperty = facets?.properties.find(({ id }) => id === facets.propertyId);
+  const valueProperty = selectedProperty ?? (facets?.valueCount ? facets.path.at(-1) : null);
   const pathIds = facets?.path.map(({ id }) => id);
   const selectionPath = selectedProperty ? [...pathIds, selectedProperty.id] : pathIds;
   const moreValues = facets ? Math.min(FACET_LIMIT, facets.valueCount - facets.values.length) : 0;
@@ -66,10 +67,13 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
             />
             <section className="overview-facet">
               <h3>{t('overview.values')}</h3>
-              {selectedProperty ? (
+              {valueProperty ? (
                 <>
-                  <p title={selectedProperty.term.value}>
-                    {t('overview.valueCount', termLabel(selectedProperty.term, prefixes), facets.values.length, facets.valueCount)}
+                  <p title={valueProperty.term.value}>
+                    {t(
+                      selectedProperty ? 'overview.valueCount' : 'overview.undescribedValueCount',
+                      termLabel(valueProperty.term, prefixes), facets.values.length, facets.valueCount,
+                    )}
                   </p>
                   {facets.values.length ? (
                     <ol>

@@ -5,10 +5,10 @@ const BLANK_NODES = {
   id: '_:', termType: 'BlankNode', value: '', toJSON: () => ({ termType: 'BlankNode', value: '' }),
 };
 
-function countTerm(counts, term) {
+function countTerm(counts, term, count = 1) {
   const entry = counts.get(term.id);
-  if (entry) entry.count++;
-  else counts.set(term.id, { term, count: 1 });
+  if (entry) entry.count += count;
+  else counts.set(term.id, { term, count });
 }
 
 function countProperty(properties, predicate, object) {
@@ -59,7 +59,9 @@ export function summarizeOverview(store) {
   };
 }
 
-export function queryOverview(store, summary, classId, propertyPath, allProperties = false, valueLimit = FACET_LIMIT) {
+export function queryOverview(
+  store, summary, classId, propertyPath, allProperties = false, valueLimit = FACET_LIMIT, subjectIds,
+) {
   let subjects = classId === null ? null : new Set(
     store.getSubjects(RDF_TYPE, classId).map((subject) => subject.id),
   );
@@ -70,34 +72,35 @@ export function queryOverview(store, summary, classId, propertyPath, allProperti
   }
 
   const path = [];
-  let values = new Map();
+  const values = new Map();
   let propertyId = null;
   for (const [index, id] of propertyPath.entries()) {
     const targets = new Map();
-    let hasLiteral = false;
     let predicate;
-    values = new Map();
+    values.clear();
     for (const quad of matchingQuads(id)) {
       predicate = quad.predicate;
       const { object } = quad;
-      if (object.termType === 'Literal') hasLiteral = true;
-      else if (object.termType === 'NamedNode' || object.termType === 'BlankNode') targets.set(object.id, object);
-      // Blank node labels are meaningless to users, so they share one row.
-      if (object.termType === 'BlankNode') countTerm(values, BLANK_NODES);
+      if (object.termType === 'NamedNode' || object.termType === 'BlankNode') countTerm(targets, object);
       else countTerm(values, object);
     }
 
     if (!predicate) throw new Error(t('error.propertyNotFound'));
-    // Follow links automatically only when they lead to resources described in this file.
-    const describedTargets = !hasLiteral
-      && [...targets.values()].some((target) => store.some(() => true, target, null, null, null));
-    if (!describedTargets) {
+    // With literals, show all values. Otherwise follow described targets and list the rest.
+    const followLinks = values.size === 0;
+    if (followLinks) subjectIds ??= new Set(store.getSubjects().map(({ id }) => id));
+    const described = new Set();
+    for (const { term, count } of targets.values()) {
+      if (followLinks && subjectIds.has(term.id)) described.add(term.id);
+      else countTerm(values, term.termType === 'BlankNode' ? BLANK_NODES : term, count);
+    }
+    if (!described.size) {
       if (index !== propertyPath.length - 1) throw new Error(t('error.propertyPathEnd'));
       propertyId = id;
       break;
     }
     path.push({ id, term: predicate.toJSON() });
-    subjects = new Set(targets.keys());
+    subjects = described;
   }
 
   let properties = summary.properties;

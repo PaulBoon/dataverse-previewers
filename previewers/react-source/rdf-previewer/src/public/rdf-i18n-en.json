@@ -108,6 +108,7 @@
   "overview.noProperties": "No properties found.",
   "overview.values": "Values",
   "overview.valueCount": "$1: showing $2 of $3 distinct values",
+  "overview.undescribedValueCount": "$1: values not described in the loaded data ($2 of $3)",
   "overview.noValues": "No values in this selection.",
   "overview.blankNodes": "Blank nodes",
   "overview.showMore": "Show $1 more",

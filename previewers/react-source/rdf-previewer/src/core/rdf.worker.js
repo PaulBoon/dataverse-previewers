@@ -74,7 +74,7 @@ self.onmessage = async ({ data }) => {
     try {
       if (!store) throw new Error(t('error.storeNotReady'));
       overviewSummary ??= summarizeOverview(store);
-      const facets = queryOverview(store, overviewSummary, classId, propertyPath, allProperties, valueLimit);
+      const facets = queryOverview(store, overviewSummary, classId, propertyPath, allProperties, valueLimit, subjectOrder);
       self.postMessage({ type: 'overview', requestId, summary: overviewSummary, facets });
     } catch (reason) {
       self.postMessage({
