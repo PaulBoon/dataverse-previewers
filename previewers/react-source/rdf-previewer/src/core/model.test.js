@@ -6,7 +6,7 @@ import { Store } from 'n3';
 
 import { buildGraph, groupBySubject, safeExternalUrl, shortenIri } from './model.js';
 import { parseRdf } from './parse.js';
-import { createResourcePager } from './preview-pages.js';
+import { createResourcePager, createSourceFinder } from './preview-pages.js';
 import { queryOverview, summarizeOverview } from './overview.js';
 import {
   createGraphIndex, createGraphPreview, expandNode, getNodeRelationships, hiddenNeighborCount,
@@ -94,6 +94,17 @@ test('pages large resource cards and links to blank nodes without dropping state
   }
   assert.equal(resourcePage(2, 'urn:s').statementCount, 1_201);
   assert.equal(resourcePage(1, '').statementCount, quads.length);
+});
+
+test('finds literal text case-insensitively and counts multiple occurrences on one line', () => {
+  const find = createSourceFinder(['😀 [Ada] [ada]', 'Ada without brackets']);
+  const first = find('[ADA]', 0);
+  const second = find('[ADA]', 1);
+  assert.equal(first.count, 2);
+  assert.deepEqual(first.match, { line: 1, page: 1, start: 3, length: 5 });
+  assert.deepEqual(second.match, { line: 1, page: 1, start: 9, length: 5 });
+  assert.deepEqual(find('not present', 0), { count: 0, match: null });
+  assert.equal(find('[ADA]', 0).count, 2);
 });
 
 test('ranks RDF facets and counts typed literals only within the selected class', () => {

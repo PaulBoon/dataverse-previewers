@@ -403,6 +403,15 @@ select {
   box-shadow: inset 3px 0 #d3362b;
 }
 
+.source-line.has-match:not(.has-error) {
+  background: #fff7db;
+}
+
+.source-code ::highlight(source-find-match) {
+  color: #243d49;
+  background: #ffd870;
+}
+
 .source-line:focus {
   outline: 2px solid #087da2;
   outline-offset: -2px;
@@ -468,12 +477,16 @@ select {
   gap: 8px;
 }
 
+.preview-controls,
 .preview-pagination {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 6px 18px 12px;
   background: #fff;
+}
+
+.preview-pagination {
+  padding: 6px 18px 12px;
   color: #526773;
   font-size: 0.85rem;
 }
@@ -504,6 +517,14 @@ select {
 
 .preview-pagination input {
   width: 6em;
+}
+
+.preview-controls .preview-pagination {
+  position: static;
+}
+
+.source-find input {
+  width: min(14em, 100%);
 }
 
 .resource-list {

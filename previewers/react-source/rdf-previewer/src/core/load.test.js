@@ -217,6 +217,18 @@ test('loading worker defaults to 10,000 graph quads and honors larger limits wit
     assert.equal(sourcePage.fetchCount, 1);
   }
 
+  for (const [index, page, line] of [[0, 1, 1_001], [1, 2, 10_001], [0, 1, 1_001]]) {
+    const response = once(worker, 'message');
+    worker.postMessage({ type: 'source-find', query: '/S1000', index, requestId: 'find' });
+    const [found] = await response;
+    assert.equal(found.type, 'source-find');
+    assert.equal(found.requestId, 'find');
+    assert.equal(found.result.count, 2);
+    assert.equal(found.result.index, index);
+    assert.deepEqual(found.result.match, { page, line, start: 20, length: 6 });
+    assert.equal(found.fetchCount, 1);
+  }
+
   const response = once(worker, 'message');
   worker.postMessage({
     type: 'resource-page', page: 1, filter: '', target: 'https://example.org/s10000', requestId: 'resource',

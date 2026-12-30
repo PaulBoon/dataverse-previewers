@@ -13,6 +13,7 @@ export function afterPreviewPaint(callback) {
 export function usePreviewPage(worker, type, request) {
   const [response, setResponse] = useState(null);
   useEffect(() => {
+    if (!request) return;
     const requestId = ++nextRequestId;
     function receive({ data }) {
       if (data.type === type && data.requestId === requestId) setResponse({ ...data, request });
@@ -26,8 +27,8 @@ export function usePreviewPage(worker, type, request) {
     return () => worker.removeEventListener('message', receive);
   }, [worker, type, request]);
 
-  const loading = response?.request !== request;
-  return { result: response?.result, error: loading ? null : response.error, loading };
+  const loading = Boolean(request && response?.request !== request);
+  return { result: request ? response?.result : null, error: request && !loading ? response?.error : null, loading };
 }
 
 export function focusPreviewTarget(id) {
@@ -41,8 +42,8 @@ export default function PreviewPagination({ label, result, onPage }) {
   if (pageCount <= 1) return null;
 
   function navigate(event, next) {
-    const nav = event.currentTarget.closest('nav');
-    if (nav.getBoundingClientRect().top <= 0) nav.parentElement.scrollIntoView({ block: 'start' });
+    const sticky = event.currentTarget.closest('.preview-controls') ?? event.currentTarget.closest('nav');
+    if (sticky.getBoundingClientRect().top <= 0) sticky.parentElement.scrollIntoView({ block: 'start' });
     onPage(next);
   }
 

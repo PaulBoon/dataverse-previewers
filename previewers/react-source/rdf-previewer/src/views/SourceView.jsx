@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useMemo, useState } from 'react';
+import { memo, startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import Prism from 'prismjs';
 import 'prismjs/components/prism-json';
 import 'prismjs/components/prism-markup';
@@ -35,19 +35,39 @@ function highlight(line, format) {
   return Prism.highlight(line || ' ', Prism.languages[language], language);
 }
 
+function sourceMatchRange(code, { start, length }) {
+  const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let offset = 0;
+  let started = false;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const end = offset + node.length;
+    if (!started && start < end) {
+      range.setStart(node, start - offset);
+      started = true;
+    }
+    if (started && start + length <= end) {
+      range.setEnd(node, start + length - offset);
+      return range;
+    }
+    offset = end;
+  }
+}
+
 /**
  * @description Syntax-highlighted Turtle/RDF with inline parse errors.
  */
 export default function SourceView({ worker, lineCount, errors, format }) {
   const [request, setRequest] = useState({ page: 1 });
   const [readyResult, setReadyResult] = useState(null);
+  const [query, setQuery] = useState('');
+  const [findRequest, setFindRequest] = useState(null);
+  const visitedMatch = useRef(null);
   const { result, error, loading } = usePreviewPage(worker, 'source-page', request);
+  const { result: found, error: findError, loading: finding } = usePreviewPage(worker, 'source-find', findRequest);
+  const match = finding ? null : found?.match;
   const busy = loading || Boolean(result && readyResult !== result);
   const visibleResult = busy ? null : result;
-  const highlightedLines = useMemo(
-    () => visibleResult?.lines.map((line) => highlight(line, format)),
-    [visibleResult, format],
-  );
   useEffect(() => {
     if (loading || !result) return;
     return afterPreviewPaint(() => startTransition(() => setReadyResult(result)));
@@ -56,6 +76,42 @@ export default function SourceView({ worker, lineCount, errors, format }) {
   useEffect(() => {
     if (visibleResult && request.target !== undefined) focusPreviewTarget(`source-line-${request.target}`);
   }, [request, visibleResult]);
+
+  useEffect(() => {
+    if (!match) return;
+    const jump = visitedMatch.current !== match;
+    if (visibleResult?.page !== match.page) {
+      if (jump && (request.page !== match.page || request.target !== undefined)) setRequest({ page: match.page });
+      return;
+    }
+
+    const id = `source-line-${match.line}`;
+    const line = document.getElementById(id);
+    if (!line) return;
+    const code = line.querySelector('code');
+    const range = code && sourceMatchRange(code, match);
+    line.classList.add('has-match');
+    if (jump) {
+      visitedMatch.current = match;
+      line.focus({ preventScroll: true });
+      line.scrollIntoView({ block: 'center', inline: 'nearest' });
+      if (range) {
+        const frame = line.closest('.code-frame');
+        const matchRect = range.getBoundingClientRect();
+        const frameRect = frame.getBoundingClientRect();
+        if (matchRect.left < frameRect.left || matchRect.right > frameRect.right) {
+          frame.scrollLeft += matchRect.left - frameRect.left;
+        }
+      }
+    }
+    if (range && globalThis.CSS?.highlights && globalThis.Highlight) {
+      CSS.highlights.set('source-find-match', new Highlight(range));
+    }
+    return () => {
+      line.classList.remove('has-match');
+      globalThis.CSS?.highlights?.delete('source-find-match');
+    };
+  }, [match, request, visibleResult]);
 
   const errorsByLine = useMemo(() => {
     const result = new Map();
@@ -95,42 +151,76 @@ export default function SourceView({ worker, lineCount, errors, format }) {
       )}
 
       {error && <p className="diagnostics" role="alert">{error}</p>}
-      {(busy || result) && (
-        <p className="view-help" role="status">
-          {busy ? 'Loading source page…' : (
-            `Lines ${(result.start + 1).toLocaleString()}–${result.end.toLocaleString()} of ${lineCount.toLocaleString()}`
+      <div className="preview-controls">
+        <form className="source-find preview-pagination" onSubmit={(event) => {
+          event.preventDefault();
+          if (query) setFindRequest({ query, index: 0 });
+        }}>
+          <label className="filter-control">
+            Find in source
+            <input type="search" value={query} onChange={(event) => {
+              setQuery(event.target.value);
+              setFindRequest(null);
+            }} />
+          </label>
+          <button type="submit" disabled={!query || finding}>Find</button>
+          {found?.count > 1 && (
+            <>
+              <button type="button" disabled={finding || found.index === 0}
+                onClick={() => setFindRequest({ query, index: found.index - 1 })}>Previous match</button>
+              <button type="button" disabled={finding || found.index + 1 === found.count}
+                onClick={() => setFindRequest({ query, index: found.index + 1 })}>Next match</button>
+            </>
           )}
-        </p>
-      )}
-      {result && (
-        <PreviewPagination label="Source" result={result} onPage={(page) => setRequest({ page })} />
-      )}
+          <span role="status">
+            {finding ? 'Finding matches…' : found && (
+              found.count > 1 ? `${(found.index + 1).toLocaleString()} of ${found.count.toLocaleString()} matches`
+                : found.count === 1 ? 'Match found' : 'No matches'
+            )}
+          </span>
+        </form>
+        {findError && <p className="diagnostics" role="alert">{findError}</p>}
+        {(busy || result) && (
+          <p className="view-help" role="status">
+            {busy ? 'Loading source page…' : (
+              `Lines ${(result.start + 1).toLocaleString()}–${result.end.toLocaleString()} of ${lineCount.toLocaleString()}`
+            )}
+          </p>
+        )}
+        {result && (
+          <PreviewPagination label="Source" result={result} onPage={(page) => setRequest({ page })} />
+        )}
+      </div>
       <div className="code-frame" aria-label="RDF source code" aria-busy={busy}>
         {busy && <SourceLineSkeleton />}
-        {visibleResult && (
-          <ol className="source-code" start={visibleResult.start + 1}>
-            {highlightedLines.map((html, index) => {
-              const lineNumber = visibleResult.start + index + 1;
-              const lineErrors = errorsByLine.get(lineNumber) ?? [];
-              return (
-                <li
-                  id={`source-line-${lineNumber}`}
-                  key={lineNumber}
-                  tabIndex={-1}
-                  className={lineErrors.length ? 'source-line has-error' : 'source-line'}
-                  title={lineErrors.join('\n') || undefined}
-                >
-                  <span className="line-marker" aria-label={lineErrors.length ? 'Parse error' : undefined}>
-                    {lineErrors.length ? '!' : ''}
-                  </span>
-                  <span className="line-number" aria-hidden="true">{lineNumber}</span>
-                  <code dangerouslySetInnerHTML={{ __html: html }} />
-                </li>
-              );
-            })}
-          </ol>
-        )}
+        {visibleResult && <SourcePageLines result={visibleResult} format={format} errorsByLine={errorsByLine} />}
       </div>
     </div>
   );
 }
+
+const SourcePageLines = memo(function SourcePageLines({ result, format, errorsByLine }) {
+  return (
+    <ol className="source-code" start={result.start + 1}>
+      {result.lines.map((line, index) => {
+        const lineNumber = result.start + index + 1;
+        const lineErrors = errorsByLine.get(lineNumber) ?? [];
+        return (
+          <li
+            id={`source-line-${lineNumber}`}
+            key={lineNumber}
+            tabIndex={-1}
+            className={lineErrors.length ? 'source-line has-error' : 'source-line'}
+            title={lineErrors.join('\n') || undefined}
+          >
+            <span className="line-marker" aria-label={lineErrors.length ? 'Parse error' : undefined}>
+              {lineErrors.length ? '!' : ''}
+            </span>
+            <span className="line-number" aria-hidden="true">{lineNumber}</span>
+            <code dangerouslySetInnerHTML={{ __html: highlight(line, format) }} />
+          </li>
+        );
+      })}
+    </ol>
+  );
+});

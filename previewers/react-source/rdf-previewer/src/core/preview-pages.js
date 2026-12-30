@@ -9,10 +9,58 @@ function pageBounds(count, pageSize, requestedPage) {
   return { page, pageCount, start: (page - 1) * pageSize, end: Math.min(page * pageSize, count) };
 }
 
+function sourcePageForLine(line) {
+  return Math.floor((line - 1) / SOURCE_PAGE_SIZE) + 1;
+}
+
 export function sourcePage(lines, page, line) {
-  if (line !== undefined) page = Math.floor((line - 1) / SOURCE_PAGE_SIZE) + 1;
+  if (line !== undefined) page = sourcePageForLine(line);
   const bounds = pageBounds(lines.length, SOURCE_PAGE_SIZE, page);
   return { ...bounds, lines: lines.slice(bounds.start, bounds.end), lineCount: lines.length };
+}
+
+export function createSourceFinder(lines) {
+  let lastQuery;
+  let pattern;
+  let count;
+  let hitsByLine;
+
+  return (query, index) => {
+    if (typeof query !== 'string' || !query.length || !Number.isSafeInteger(index) || index < 0) {
+      throw new Error('Invalid Source search.');
+    }
+    if (query !== lastQuery) {
+      pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
+      hitsByLine = [];
+      count = 0;
+      for (let row = 0; row < lines.length; row++) {
+        const first = count;
+        while (pattern.exec(lines[row])) count++;
+        if (count > first) hitsByLine.push({ row, first });
+      }
+      lastQuery = query;
+    }
+    if (!count) return { count, match: null };
+    if (index >= count) throw new Error('The Source match was not found.');
+
+    // Keep an index per matching line, not a separate entry for every occurrence.
+    let low = 0;
+    let high = hitsByLine.length;
+    while (low + 1 < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (hitsByLine[mid].first <= index) low = mid;
+      else high = mid;
+    }
+    const { row, first } = hitsByLine[low];
+    pattern.lastIndex = 0;
+    let hit;
+    for (let i = first; i <= index; i++) hit = pattern.exec(lines[row]);
+    const line = row + 1;
+    return {
+      count, index,
+      match: { line, page: sourcePageForLine(line), start: hit.index, length: hit[0].length },
+    };
+  };
 }
 
 function indexGroups(groups) {

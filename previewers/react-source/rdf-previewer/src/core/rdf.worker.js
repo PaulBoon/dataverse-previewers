@@ -2,16 +2,31 @@ import { fetchDataverseResponse } from './dataverse.js';
 import { loadRdfStream, MAX_QUADS, MAX_VISIBLE_QUADS } from './load.js';
 import { buildGraph } from './model.js';
 import { queryOverview, summarizeOverview } from './overview.js';
-import { createResourcePager, sourcePage } from './preview-pages.js';
+import { createResourcePager, createSourceFinder, sourcePage } from './preview-pages.js';
 
 let store;
 let overviewSummary;
 let sourceLines;
+let findSource;
 let resourcePage;
 let prefixes;
 let subjectOrder;
 
 self.onmessage = async ({ data }) => {
+  if (data.type === 'source-find') {
+    const { type, requestId, query, index } = data;
+    try {
+      if (!findSource) throw new Error('The RDF file is not ready.');
+      self.postMessage({ type, requestId, result: findSource(query, index) });
+    } catch (reason) {
+      self.postMessage({
+        type,
+        requestId,
+        error: reason instanceof Error ? reason.message : 'Could not search the source.',
+      });
+    }
+    return;
+  }
   if (data.type === 'source-page' || data.type === 'resource-page') {
     const { type, requestId, page, filter, target } = data;
     try {
@@ -93,6 +108,7 @@ self.onmessage = async ({ data }) => {
     });
     store = loadedStore;
     sourceLines = loadedLines;
+    findSource = createSourceFinder(sourceLines);
     prefixes = result.prefixes;
     subjectOrder = loadedOrder;
     resourcePage = undefined;

@@ -16,8 +16,10 @@ using Dataverse's external-tool parameters and renders it through five views:
   properties are available, **All properties** expands the list without changing
   the class, path, or property selection.
   Without a class selection, exploration starts from the entire loaded dataset.
-- **Source**: syntax-highlighted text, up to 10,000 lines per page. Parse diagnostics
-  link to the original line on the right page.
+- **Source**: syntax-highlighted text, up to 10,000 lines per page. **Find in source**
+  searches the full file for literal text, ignoring case. It jumps to the first
+  match; use **Previous match** and **Next match** to move between occurrences.
+  Parse diagnostics link to the original line on the right page.
 - **Resources**: subject cards with shortened IRIs, linked resources, and literals,
   up to 1,000 statements per page. Follow links to local resources and blank nodes across
   pages. External links end with a small external-link icon.
