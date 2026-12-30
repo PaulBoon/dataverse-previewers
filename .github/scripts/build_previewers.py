@@ -41,6 +41,7 @@ def build_react_app(source_dir, TARGET_DIR):
         "js": os.path.join(TARGET_DIR, "js"),
         "css": os.path.join(TARGET_DIR, "css"),
         "html": TARGET_DIR,
+        "json": TARGET_DIR,
     }
 
     # Get the hash of the source directory
@@ -60,7 +61,10 @@ def build_react_app(source_dir, TARGET_DIR):
         # Copy the files to the target directory
         fname = os.path.basename(file)
         extension = fname.split(".")[-1]
-        shutil.copy(file, os.path.join(extension_paths[extension], fname))
+        destination = os.path.join(extension_paths[extension], fname)
+        if fname == "rdf-preview-config.json" and os.path.exists(destination):
+            continue
+        shutil.copy(file, destination)
 
     # Update checksum in metadata file
     metadata["checksum"] = source_hash

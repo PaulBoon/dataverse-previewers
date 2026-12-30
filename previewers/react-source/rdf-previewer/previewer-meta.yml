@@ -16,3 +16,4 @@ files:
 - ./dist/js/rdf-parser-common.js
 - ./dist/css/rdf.css
 - ./dist/RDFPreview.html
+- ./dist/rdf-preview-config.json

@@ -39,3 +39,17 @@ test('a missing config is optional, but a malformed config warns and uses defaul
   assert.deepEqual(await loadPreviewConfig(url), defaults);
   assert.equal(warn.mock.callCount(), 1);
 });
+
+test('HTTP and network failures for the optional config use defaults without warnings or errors', async (t) => {
+  const fetchConfig = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 503 }));
+  const warn = t.mock.method(console, 'warn', () => {});
+  const error = t.mock.method(console, 'error', () => {});
+  t.mock.method(console, 'debug', () => {});
+  const url = 'https://example.test/config.json';
+  assert.deepEqual(await loadPreviewConfig(url), defaults);
+
+  fetchConfig.mock.mockImplementation(async () => { throw new TypeError('Failed to fetch'); });
+  assert.deepEqual(await loadPreviewConfig(url), defaults);
+  assert.equal(warn.mock.callCount(), 0);
+  assert.equal(error.mock.callCount(), 0);
+});

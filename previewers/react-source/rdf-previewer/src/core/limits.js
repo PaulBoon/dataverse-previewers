@@ -17,6 +17,7 @@ const CEILINGS = {
 };
 
 export async function loadPreviewConfig(url) {
+  let text;
   try {
     const response = await fetch(url, {
       cache: 'no-cache',
@@ -24,8 +25,18 @@ export async function loadPreviewConfig(url) {
       signal: AbortSignal.timeout(3_000),
     });
     if (response.status === 404) return DEFAULT_CONFIG;
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const overrides = await response.json();
+    if (!response.ok) {
+      console.debug(`Optional RDF preview config unavailable (HTTP ${response.status}); using defaults.`);
+      return DEFAULT_CONFIG;
+    }
+    text = await response.text();
+  } catch (error) {
+    console.debug('Optional RDF preview config unavailable; using defaults.', error);
+    return DEFAULT_CONFIG;
+  }
+
+  try {
+    const overrides = JSON.parse(text);
     if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) {
       throw new Error('Expected a JSON object.');
     }
@@ -45,7 +56,7 @@ export async function loadPreviewConfig(url) {
     }
     return config;
   } catch (error) {
-    console.warn('RDF preview config could not be loaded; using defaults.', error);
+    console.warn('Invalid RDF preview config; using defaults.', error);
     return DEFAULT_CONFIG;
   }
 }
