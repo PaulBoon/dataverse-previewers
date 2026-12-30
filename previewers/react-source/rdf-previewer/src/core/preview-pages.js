@@ -1,3 +1,4 @@
+import { validateSearchText } from './limits.js';
 import { groupBySubject, termLabel } from './model.js';
 
 const SOURCE_PAGE_SIZE = 10_000;
@@ -26,7 +27,8 @@ export function createSourceFinder(lines) {
   let hitsByLine;
 
   return (query, index) => {
-    if (typeof query !== 'string' || !query.length || !Number.isSafeInteger(index) || index < 0) {
+    validateSearchText(query);
+    if (!query.length || !Number.isSafeInteger(index) || index < 0) {
       throw new Error('Invalid Source search.');
     }
     if (query !== lastQuery) {
@@ -81,6 +83,7 @@ export function createResourcePager(store, prefixes, subjectOrder) {
   let matching = all;
 
   return (page, filter, target) => {
+    validateSearchText(filter);
     const needle = filter.trim().toLowerCase();
     if (needle !== lastFilter) {
       const matches = (term) => termLabel(term, prefixes).toLowerCase().includes(needle)

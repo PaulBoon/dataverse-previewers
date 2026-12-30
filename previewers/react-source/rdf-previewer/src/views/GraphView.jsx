@@ -9,6 +9,7 @@ import {
   revealNode, searchNodes,
 } from '../core/graph';
 import LayoutWorker from '../core/layout.worker.js?worker&inline';
+import { MAX_SEARCH_LENGTH } from '../core/limits';
 import { MAX_QUADS, MAX_VISIBLE_QUADS } from '../core/load';
 import { buildGraph } from '../core/model';
 import GraphInspector from './GraphInspector';
@@ -75,6 +76,7 @@ export default function GraphView({
           <span>Filter nodes</span>
           <input
             type="search"
+            maxLength={MAX_SEARCH_LENGTH}
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             placeholder="IRI, literal, or blank node"
@@ -404,6 +406,7 @@ function GraphExplorer({ graph, layout, index, onReset }) {
             <input
               ref={searchRef}
               type="search"
+              maxLength={MAX_SEARCH_LENGTH}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Find any node in the loaded graph"

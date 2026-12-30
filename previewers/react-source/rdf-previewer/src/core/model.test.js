@@ -107,6 +107,18 @@ test('finds literal text case-insensitively and counts multiple occurrences on o
   assert.equal(find('[ADA]', 0).count, 2);
 });
 
+test('bounds Source Find and Resources filters without cutting a valid match short', () => {
+  const text = 'x'.repeat(2_048);
+  const { quads, prefixes } = parseRdf(`<urn:s> <urn:p> "${text}" .`);
+  const find = createSourceFinder([text]);
+  const page = createResourcePager(new Store(quads), prefixes, new Set([quads[0].subject.id]));
+
+  assert.equal(find(text, 0).count, 1);
+  assert.equal(page(1, text).statementCount, 1);
+  assert.throws(() => find(`${text}x`, 0), /Search text is limited to/);
+  assert.throws(() => page(1, `${text}x`), /Search text is limited to/);
+});
+
 test('ranks RDF facets and counts typed literals only within the selected class', () => {
   const { quads, errors } = parseRdf(`
     <urn:alice> a <urn:Person>; <urn:score> 3, "3", <urn:other> .

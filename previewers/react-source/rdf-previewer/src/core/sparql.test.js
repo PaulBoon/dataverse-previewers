@@ -3,6 +3,7 @@ import test from 'node:test';
 import { DataFactory, Store } from 'n3';
 
 import { executeSparql } from './sparql.js';
+import { createSparqlRunner } from './sparql-runner.js';
 
 const subject = DataFactory.namedNode('https://example.org/a');
 const predicate = DataFactory.namedNode('https://example.org/p');
@@ -39,4 +40,36 @@ test('serializes constructed quads and bounds large results', async () => {
 test('rejects empty and invalid SPARQL', async () => {
   await assert.rejects(executeSparql(store, '   '), /Enter a SPARQL query/);
   await assert.rejects(executeSparql(store, 'SELECT WHERE {'), /invalid|Unexpected|Parse/i);
+});
+
+test('accepts a SPARQL query at the length limit and rejects one character more', async () => {
+  const query = 'ASK { ?s ?p ?o } #'.padEnd(32_768, ' ');
+  assert.deepEqual(await executeSparql(store, query), { type: 'boolean', value: true });
+  await assert.rejects(executeSparql(store, `${query} `), /SPARQL queries are limited to/);
+});
+
+test('terminates a timed-out SPARQL worker and allows another query on the same Store', async (t) => {
+  const timer = t.mock.method(globalThis, 'setTimeout', () => {});
+  const workers = [];
+  const run = createSparqlRunner(() => {
+    const worker = { postMessage: t.mock.fn(), terminate: t.mock.fn() };
+    workers.push(worker);
+    return worker;
+  });
+  const query = 'ASK { ?s ?p ?o }';
+
+  const pending = run(store, query);
+  const timedOut = assert.rejects(pending, /timed out after 15 seconds/);
+  const [expire, delay] = timer.mock.calls[0].arguments;
+  assert.equal(delay, 15_000);
+  expire();
+  await timedOut;
+  assert.equal(workers[0].terminate.mock.callCount(), 1);
+
+  const retry = run(store, query);
+  const [request] = workers[1].postMessage.mock.calls[0].arguments;
+  assert.deepEqual(request.quads.map(({ object }) => object.value), ['one', 'two']);
+  const result = { type: 'boolean', value: true };
+  workers[1].onmessage({ data: { result } });
+  assert.deepEqual(await retry, { result });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DataFactory } from 'n3';
 
+import { MAX_SEARCH_LENGTH } from '../core/limits';
 import { safeExternalUrl, termLabel } from '../core/model';
 import PreviewPagination, { focusPreviewTarget, usePreviewPage } from './PreviewPagination';
 
@@ -52,6 +53,7 @@ export default function ResourceView({ worker, prefixes }) {
           <span>Filter</span>
           <input
             type="search"
+            maxLength={MAX_SEARCH_LENGTH}
             value={request.filter}
             onChange={(event) => setRequest({ page: 1, filter: event.target.value })}
             placeholder="Subject, predicate, or value"

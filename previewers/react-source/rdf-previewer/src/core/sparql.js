@@ -1,9 +1,11 @@
+import { validateSparqlQuery } from './limits.js';
+
 let enginePromise;
 
 export const MAX_SPARQL_RESULTS = 1_000;
 
 export async function executeSparql(store, query, limit = MAX_SPARQL_RESULTS) {
-  if (!query.trim()) throw new Error('Enter a SPARQL query.');
+  validateSparqlQuery(query);
 
   enginePromise ??= import('@comunica/query-sparql-rdfjs')
     .then(({ QueryEngine }) => new QueryEngine());

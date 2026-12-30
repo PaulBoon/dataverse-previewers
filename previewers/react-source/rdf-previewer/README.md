@@ -55,9 +55,13 @@ using Dataverse's external-tool parameters and renders it through five views:
     value; selecting a result reveals it if hidden, focuses it, and centers the view.
   - **Reset graph** discards expansions and revealed nodes.
 - **SPARQL**: write queries in a syntax-highlighted editor and run SELECT, ASK,
-  DESCRIBE, and CONSTRUCT queries with Comunica against the complete in-memory
-  RDF Store. Query execution runs in the loading
-  worker and displayed output is capped at 1,000 rows.
+  DESCRIBE, and CONSTRUCT queries with Comunica against all loaded quads.
+  Queries are limited to 32,768 characters and displayed output to 1,000 rows.
+  Queries that take longer than 15 seconds are stopped without discarding the
+  preview or downloading the file again.
+
+Source Find, the Resources filter, and both Graph search fields accept up to
+2,048 characters.
 
 RDF parsing and the source model are powered by N3. SPARQL queries are powered
 by Comunica. The Graph view is loaded when its tab is first selected; the
@@ -76,14 +80,14 @@ The JavaScript distribution files are:
   first selected.
 - `rdf-SparqlView.js`: the SPARQL editor and results UI; loaded only when the
   SPARQL tab is first selected.
-- `rdf-sparql.js`: the small query integration module; loaded when the worker
-  receives the first SPARQL query.
+- `rdf-sparql.worker.js`: the dedicated query worker, started on the first
+  SPARQL query. It keeps a copy of the loaded quads so it can be stopped
+  independently of the preview.
 - `rdf-index-browser.js`: the large browser-specific Comunica engine bundle;
-  loaded by `rdf-sparql.js` only when that first query is executed.
+  loaded by the query worker only when that first query is executed.
 - `rdfxml-parser.js` and `rdf-jsonld-parser.js`: format-specific parser entry
   points, loaded by the RDF worker only for matching responses.
-- `rdf-parser-common.js`, `rdf-saxes.js`, and `rdf-jsonparse.js`: small parser
-  dependencies loaded with the corresponding RDF/XML or JSON-LD parser.
+- `rdf-parser-common.js`: shared dependencies for the RDF/XML and JSON-LD parsers.
 
 Consequently, opening the previewer does not download Graph or Comunica code.
 Opening the SPARQL tab downloads only its editor; Comunica is not downloaded

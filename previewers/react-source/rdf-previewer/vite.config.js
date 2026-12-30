@@ -18,6 +18,8 @@ export default defineConfig({
       output: {
         entryFileNames: jsChunkFileName,
         chunkFileNames: (chunk) => {
+          // The Comunica bundle also includes the shared RDF parser's IRI resolver.
+          if (chunk.name === 'index-browser') return jsChunkFileName(chunk);
           const modules = [chunk.facadeModuleId, ...chunk.moduleIds].filter(Boolean).join('\n');
           if (modules.includes('rdfxml-streaming-parser')) return 'js/rdfxml-parser.js';
           if (modules.includes('jsonld-streaming-parser')) return 'js/rdf-jsonld-parser.js';
