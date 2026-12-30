@@ -66,8 +66,14 @@ test('requests only listed locales and falls back to bundled English', async (t2
   assert.equal(t('app.title'), 'RDF-voorbeeld');
   assert.equal(getTranslations().locale, 'nl_BE');
   assert.equal(t('tab.source'), english['tab.source']);
+  // No URL locale, then browser languages in order of preference.
+  await loadTranslations(base, [null, 'it-IT', 'nl', 'en'], english);
+  assert.equal(getTranslations().locale, 'nl');
+  await loadTranslations(base, ['it', 'en-GB', 'nl'], english);
+  assert.equal(getTranslations().locale, 'en_GB');
   assert.deepEqual(requested, [
     '/previewers/rdf-i18n-en.json', '/previewers/rdf-i18n-en.json', '/previewers/rdf-i18n-nl.json',
+    '/previewers/rdf-i18n-en.json', '/previewers/rdf-i18n-nl.json', '/previewers/rdf-i18n-en.json',
   ]);
 });
 

@@ -9,11 +9,12 @@ import './styles.css';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const baseUrl = new URL('./', window.location.href);
-const locale = new URLSearchParams(window.location.search).get('locale');
+// Dataverse's `locale` parameter wins; the browser languages are used when it is missing or untranslated.
+const locales = [new URLSearchParams(window.location.search).get('locale'), ...(navigator.languages ?? [navigator.language])];
 
 Promise.all([
   loadPreviewConfig(new URL('rdf-preview-config.json', baseUrl)),
-  loadTranslations(baseUrl, locale, englishMessages),
+  loadTranslations(baseUrl, locales, englishMessages),
 ]).then(([{ enableGraph, enableSparql, ...limits }, translate]) => {
   document.documentElement.lang = toLanguageTag(translate.locale);
   document.documentElement.dir = translate.direction;

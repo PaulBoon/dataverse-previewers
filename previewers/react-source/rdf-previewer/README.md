@@ -190,7 +190,10 @@ or unreadable, both views default to enabled.
 
 The interface language comes from the `locale` URL parameter that Dataverse
 adds to the previewer URL (for example `locale=nl`), as in the other
-previewers. English (`en`), Dutch (`nl`), French (`fr`), Spanish (`es`),
+previewers. If that parameter is missing or has no translation, the browser's
+preferred languages (`navigator.languages`) are tried in order, then English.
+For example, with `locale=it` and a browser set to Dutch, the preview is shown
+in Dutch. English (`en`), Dutch (`nl`), French (`fr`), Spanish (`es`),
 German (`de`), and Arabic (`ar`) are included. Translations are plain JSON files deployed next to
 `RDFPreview.html`:
 

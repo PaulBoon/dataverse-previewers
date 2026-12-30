@@ -21,17 +21,33 @@ export function normalizeLocale(value) {
   ].join('_');
 }
 
-/** Picks the most specific available locale, e.g. `pt_BR`, then `pt`, then English. */
-export function pickLocale(requested, available) {
-  const normalized = normalizeLocale(requested);
-  if (!normalized) return DEFAULT_LOCALE;
-  const byLowerCase = new Map(available.map((locale) => [locale.toLowerCase(), locale]));
+function matchLocale(candidate, byLowerCase) {
+  const normalized = normalizeLocale(candidate);
+  if (!normalized) return null;
   const parts = normalized.split('_');
   for (let length = parts.length; length > 0; length -= 1) {
     const match = byLowerCase.get(parts.slice(0, length).join('_').toLowerCase());
+    if (match) return { locale: match, regional: normalized };
+  }
+  return null;
+}
+
+/**
+ * Picks the first candidate with a translation, most specific first (`pt_BR`,
+ * then `pt`), and falls back to English. `regional` keeps the requested region.
+ */
+export function resolveLocale(requested, available) {
+  const candidates = (Array.isArray(requested) ? requested : [requested]).filter(Boolean);
+  const byLowerCase = new Map([DEFAULT_LOCALE, ...available].map((locale) => [locale.toLowerCase(), locale]));
+  for (const candidate of candidates) {
+    const match = matchLocale(candidate, byLowerCase);
     if (match) return match;
   }
-  return DEFAULT_LOCALE;
+  return { locale: DEFAULT_LOCALE, regional: DEFAULT_LOCALE };
+}
+
+export function pickLocale(requested, available) {
+  return resolveLocale(requested, available).locale;
 }
 
 export function toLanguageTag(locale) {
@@ -161,7 +177,8 @@ async function fetchJson(url) {
 }
 
 /**
- * Loads `rdf-i18n-en.json` and the best match for the requested locale. English
+ * Loads `rdf-i18n-en.json` and the best match for the requested locales, in
+ * order of preference (a single locale or a list). English
  * lists the available locales in `@metadata.locales`, so missing languages are
  * never requested. `bundledEnglish` covers keys absent from the deployed files.
  */
@@ -170,7 +187,8 @@ export async function loadTranslations(baseUrl, requested, bundledEnglish) {
   const english = { ...messagesFrom(bundledEnglish), ...messagesFrom(deployedEnglish) };
   const listed = (deployedEnglish ?? bundledEnglish)?.['@metadata']?.locales;
   const available = Array.isArray(listed) ? listed.filter((locale) => normalizeLocale(locale) === locale) : [];
-  let locale = pickLocale(requested, available);
+  const resolved = resolveLocale(requested, available);
+  let { locale } = resolved;
   let localized = {};
   if (locale !== DEFAULT_LOCALE) {
     const json = await fetchJson(new URL(`rdf-i18n-${locale}.json`, baseUrl));
@@ -178,8 +196,7 @@ export async function loadTranslations(baseUrl, requested, bundledEnglish) {
     else locale = DEFAULT_LOCALE;
   }
   // Keep the requested region for number formatting and `lang`, e.g. `ar_LB` uses Arabic-Indic digits.
-  const regional = normalizeLocale(requested);
   const language = (code) => code.split('_')[0].toLowerCase();
-  if (regional && language(regional) === language(locale)) locale = regional;
+  if (language(resolved.regional) === language(locale)) locale = resolved.regional;
   return setTranslations(locale, { ...english, ...localized });
 }
