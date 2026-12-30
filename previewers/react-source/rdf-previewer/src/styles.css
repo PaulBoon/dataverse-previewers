@@ -586,12 +586,14 @@ select {
   font-weight: 600;
 }
 
-.resource-card a {
+.resource-card a,
+.overview-facet li > span > a {
   color: #086f91;
   text-decoration: none;
 }
 
-.resource-card a:hover {
+.resource-card a:hover,
+.overview-facet li > span > a:hover {
   text-decoration: underline;
 }
 

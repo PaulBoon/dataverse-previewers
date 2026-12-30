@@ -144,11 +144,12 @@ test('ranks RDF facets and counts typed literals only within the selected class'
   assert.ok(!scoped.properties.some(({ id }) => id === 'urn:exclusive'));
   assert.deepEqual(scoped.path, [], 'a property with both literals and links stays in the value preview');
   assert.equal(scoped.propertyId, 'urn:score');
-  assert.equal(scoped.valueCount, 2);
-  assert.deepEqual(scoped.values.map(({ term, count }) => [term.datatype.value, count]), [
+  assert.equal(scoped.valueCount, 3);
+  assert.deepEqual(scoped.values.map(({ term, count }) => [term.datatype?.value ?? term.value, count]).sort(), [
     ['http://www.w3.org/2001/XMLSchema#integer', 2],
     ['http://www.w3.org/2001/XMLSchema#string', 1],
-  ]);
+    ['urn:other', 1],
+  ], 'IRI values are listed next to literals');
   assert.ok(queryOverview(store, summary, null, ['urn:score']).values.some(({ term }) => term.value === '9'));
 });
 
@@ -158,7 +159,7 @@ test('follows structured property paths to the properties of distinct linked res
     <urn:bob> a <urn:Person>; <urn:profile> _:shared .
     <urn:staff> a <urn:Staff>; <urn:profile> [ <urn:secret> "Private" ] .
     _:shared <urn:name> "Shared"; <urn:address> [ <urn:city> "Delft" ] .
-    <urn:public> <urn:name> "Public"; <urn:missing> <urn:undescribed> .
+    <urn:public> <urn:name> "Public"; <urn:missing> <urn:undescribed>; <urn:anonymous> [], [] .
   `);
   assert.deepEqual(errors, []);
   const store = new Store(quads);
@@ -166,7 +167,7 @@ test('follows structured property paths to the properties of distinct linked res
   const profile = queryOverview(store, summary, 'urn:Person', ['urn:profile']);
   assert.deepEqual(profile.path.map(({ id }) => id), ['urn:profile']);
   assert.deepEqual(profile.properties.map(({ id, count }) => [id, count]), [
-    ['urn:name', 2], ['urn:address', 1], ['urn:missing', 1],
+    ['urn:anonymous', 2], ['urn:name', 2], ['urn:address', 1], ['urn:missing', 1],
   ]);
   assert.equal(profile.propertyId, null);
 
@@ -177,8 +178,15 @@ test('follows structured property paths to the properties of distinct linked res
   assert.deepEqual(city.values.map(({ term }) => term.value), ['Delft']);
 
   const missing = queryOverview(store, summary, 'urn:Person', ['urn:profile', 'urn:missing']);
-  assert.deepEqual(missing.path.map(({ id }) => id), ['urn:profile', 'urn:missing']);
-  assert.deepEqual(missing.properties, []);
+  assert.deepEqual(missing.path.map(({ id }) => id), ['urn:profile'], 'undescribed resources are values');
+  assert.equal(missing.propertyId, 'urn:missing');
+  assert.deepEqual(missing.values.map(({ term, count }) => [term.termType, term.value, count]), [
+    ['NamedNode', 'urn:undescribed', 1],
+  ]);
+
+  const anonymous = queryOverview(store, summary, 'urn:Person', ['urn:profile', 'urn:anonymous']);
+  assert.equal(anonymous.propertyId, 'urn:anonymous');
+  assert.deepEqual(anonymous.values.map(({ term, count }) => [term.termType, count]), [['BlankNode', 2]]);
 });
 
 test('reports distinct property value types within the current class and link path', () => {

@@ -1,6 +1,7 @@
 import { shortenIri, termLabel } from '../core/model';
 import { FACET_LIMIT } from '../core/overview';
 import { formatNumber, t } from '../core/i18n';
+import IriLink from './IriLink';
 import Message from './Message';
 
 
@@ -64,7 +65,7 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
               loading={loading}
             />
             <section className="overview-facet">
-              <h3>{t('overview.literalValues')}</h3>
+              <h3>{t('overview.values')}</h3>
               {selectedProperty ? (
                 <>
                   <p title={selectedProperty.term.value}>
@@ -74,11 +75,7 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
                     <ol>
                       {facets.values.map(({ id, term, count }) => (
                         <li key={id}>
-                          <span>
-                            <code dir="ltr">"<bdi>{term.value}</bdi>"</code>
-                            {term.language && <span dir="ltr">{` @${term.language}`}</span>}{' '}
-                            <small dir="ltr" title={term.datatype.value}>{termLabel(term.datatype, prefixes)}</small>
-                          </span>
+                          <span><ValueLabel term={term} prefixes={prefixes} /></span>
                           <strong>{formatNumber(count)}</strong>
                         </li>
                       ))}
@@ -104,6 +101,21 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
       )}
     </div>
   );
+}
+
+function ValueLabel({ term, prefixes }) {
+  if (term.termType === 'Literal') {
+    return (
+      <>
+        <code dir="ltr">"<bdi>{term.value}</bdi>"</code>
+        {term.language && <span dir="ltr">{` @${term.language}`}</span>}{' '}
+        <small dir="ltr" title={term.datatype.value}>{termLabel(term.datatype, prefixes)}</small>
+      </>
+    );
+  }
+  if (term.termType === 'NamedNode') return <IriLink term={term} prefixes={prefixes} />;
+  if (term.termType === 'BlankNode') return <em>{t('overview.blankNodes')}</em>;
+  return <span dir="ltr">{termLabel(term, prefixes)}</span>;
 }
 
 function PropertyPath({ selectedClass, path, prefixes, loading, onNavigate }) {

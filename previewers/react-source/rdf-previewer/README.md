@@ -8,10 +8,14 @@ using Dataverse's external-tool parameters and renders it through five views:
   RDF classes are ranked by distinct subjects and properties by quad count.
   Select a class to see properties of its members. Each property shows the
   literal datatypes and resource kinds present in the current selection. Select
-  a property to see its top literal values, their individual datatypes, and their
-  frequencies. Use **Show more** below the list to load up to ten additional values
-  at a time. If the property only links to resources,
-  the property list switches to the outgoing properties of those resources.
+  a property to see its top values and their frequencies: literals with their
+  datatype or language, IRIs as prefixed names linking to the full IRI, and
+  blank nodes counted together in one row. Use **Show more** below the list to
+  load up to ten additional values at a time. If a property has no literal
+  values and links to resources described in the file, the property list
+  switches to the outgoing properties of those resources. Links that only point
+  to undescribed resources, such as license or vocabulary IRIs, are listed as
+  values instead.
   Use the path above the list to return to an earlier level. If more than ten
   properties are available, **All properties** expands the list without changing
   the class, path, or property selection.

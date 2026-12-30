@@ -1,6 +1,9 @@
 import { t } from './i18n.js';
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 export const FACET_LIMIT = 10;
+const BLANK_NODES = {
+  id: '_:', termType: 'BlankNode', value: '', toJSON: () => ({ termType: 'BlankNode', value: '' }),
+};
 
 function countTerm(counts, term) {
   const entry = counts.get(term.id);
@@ -67,26 +70,34 @@ export function queryOverview(store, summary, classId, propertyPath, allProperti
   }
 
   const path = [];
-  const values = new Map();
+  let values = new Map();
   let propertyId = null;
   for (const [index, id] of propertyPath.entries()) {
-    const targets = new Set();
+    const targets = new Map();
+    let hasLiteral = false;
     let predicate;
+    values = new Map();
     for (const quad of matchingQuads(id)) {
       predicate = quad.predicate;
       const { object } = quad;
-      if (object.termType === 'Literal') countTerm(values, object);
-      else if (object.termType === 'NamedNode' || object.termType === 'BlankNode') targets.add(object.id);
+      if (object.termType === 'Literal') hasLiteral = true;
+      else if (object.termType === 'NamedNode' || object.termType === 'BlankNode') targets.set(object.id, object);
+      // Blank node labels are meaningless to users, so they share one row.
+      if (object.termType === 'BlankNode') countTerm(values, BLANK_NODES);
+      else countTerm(values, object);
     }
 
     if (!predicate) throw new Error(t('error.propertyNotFound'));
-    if (values.size || !targets.size) {
+    // Follow links automatically only when they lead to resources described in this file.
+    const describedTargets = !hasLiteral
+      && [...targets.values()].some((target) => store.some(() => true, target, null, null, null));
+    if (!describedTargets) {
       if (index !== propertyPath.length - 1) throw new Error(t('error.propertyPathEnd'));
       propertyId = id;
       break;
     }
     path.push({ id, term: predicate.toJSON() });
-    subjects = targets;
+    subjects = new Set(targets.keys());
   }
 
   let properties = summary.properties;
