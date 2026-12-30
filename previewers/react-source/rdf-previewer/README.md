@@ -190,13 +190,18 @@ or unreadable, both views default to enabled.
 
 The interface language comes from the `locale` URL parameter that Dataverse
 adds to the previewer URL (for example `locale=nl`), as in the other
-previewers. English (`en`) and Dutch (`nl`) are included. Translations are
-plain JSON files deployed next to `RDFPreview.html`:
+previewers. English (`en`), Dutch (`nl`), French (`fr`), Spanish (`es`),
+German (`de`), and Arabic (`ar`) are included. Translations are plain JSON files deployed next to
+`RDFPreview.html`:
 
 ```text
 RDFPreview.html
 rdf-i18n-en.json
 rdf-i18n-nl.json
+rdf-i18n-fr.json
+rdf-i18n-es.json
+rdf-i18n-de.json
+rdf-i18n-ar.json
 ```
 
 They are separate from the shared `i18n/<locale>.json` files used by the
@@ -204,9 +209,27 @@ jQuery previewers. `rdf-i18n-en.json` lists the available languages in
 `@metadata.locales`. The preview only requests a translation file for a
 language in that list, so unsupported languages do not cause 404 requests.
 Region codes fall back to the language (`nl_BE` uses `nl`), and anything else
-falls back to English. Messages missing from a translation are shown in
+falls back to English. The requested region is still used for `lang` and
+number formatting; for example, `ar_LB` uses the Arabic file with Arabic-Indic
+digits. Messages missing from a translation are shown in
 English. A failed or slow (over three seconds) translation request also falls
 back to English without a preview error.
+
+### Right-to-left languages
+
+Arabic, Hebrew, Persian, Urdu, and other right-to-left languages set
+`dir="rtl"` on the page, which mirrors the layout. Tab arrow keys follow the
+visual direction. RDF content stays left-to-right: source code, SPARQL queries
+and results, IRIs, prefixed names, datatypes, and language tags. Literal values
+and graph labels are isolated, so Arabic and Latin text are not mixed up. The
+direction comes from the browser's `Intl.Locale` text info, or from a built-in
+list of right-to-left languages if that is unavailable.
+
+The Arabic translation is Modern Standard Arabic and covers all Arabic regions,
+including the Levant (`ar_LB`, `ar_SY`, `ar_JO`, `ar_PS`). Use `ar`, not the
+ISO 639-3 dialect code `apc`: Dataverse and browsers do not reliably support
+`apc` for plural rules or number formatting. A regional variant, such as
+`rdf-i18n-ar_LB.json`, can be added like any other language if needed.
 
 ### Adding or changing a language
 

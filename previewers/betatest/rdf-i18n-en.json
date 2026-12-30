@@ -1,6 +1,6 @@
 {
   "@metadata": {
-    "locales": ["en", "nl"],
+    "locales": ["en", "nl", "fr", "es", "de", "ar"],
     "comment": "Messages use jquery.i18n syntax: $1 is the first parameter, {{PLURAL:$1|one|other}} selects a plural form. List every available translation in locales."
   },
   "app.title": "RDF Preview",

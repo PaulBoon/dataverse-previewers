@@ -16,6 +16,7 @@ Promise.all([
   loadTranslations(baseUrl, locale, englishMessages),
 ]).then(([{ enableGraph, enableSparql, ...limits }, translate]) => {
   document.documentElement.lang = toLanguageTag(translate.locale);
+  document.documentElement.dir = translate.direction;
   document.title = translate('app.title');
   root.render(
     <React.StrictMode>

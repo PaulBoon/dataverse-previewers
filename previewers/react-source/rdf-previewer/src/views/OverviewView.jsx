@@ -75,9 +75,9 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
                       {facets.values.map(({ id, term, count }) => (
                         <li key={id}>
                           <span>
-                            <code>{`"${term.value}"`}</code>
-                            {term.language && ` @${term.language}`}{' '}
-                            <small title={term.datatype.value}>{termLabel(term.datatype, prefixes)}</small>
+                            <code dir="ltr">"<bdi>{term.value}</bdi>"</code>
+                            {term.language && <span dir="ltr">{` @${term.language}`}</span>}{' '}
+                            <small dir="ltr" title={term.datatype.value}>{termLabel(term.datatype, prefixes)}</small>
                           </span>
                           <strong>{formatNumber(count)}</strong>
                         </li>
@@ -112,7 +112,7 @@ function PropertyPath({ selectedClass, path, prefixes, loading, onNavigate }) {
     <nav className="overview-path" aria-label={t('overview.propertyPath')}>
       <ol>
         {terms.map((term, depth) => {
-          const label = term ? termLabel(term, prefixes) : t('overview.allProperties');
+          const label = term ? <span dir="ltr">{termLabel(term, prefixes)}</span> : t('overview.allProperties');
           return (
             <li key={depth}>
               {depth > 0 && <span aria-hidden="true"> / </span>}
@@ -142,9 +142,9 @@ function Facet({ title, scope, entries, empty, selected, onSelect, onAction, act
             <li key={id}>
               <button type="button" aria-pressed={id === selected} disabled={loading} onClick={() => onSelect(id)} title={term.value}>
                 <span>
-                  {termLabel(term, prefixes)}
+                  <span dir="ltr">{termLabel(term, prefixes)}</span>
                   {datatypes && (
-                    <small className="overview-property-types" title={datatypes.join(', ') || undefined}>
+                    <small className="overview-property-types" dir="ltr" title={datatypes.join(', ') || undefined}>
                       {[
                         ...datatypes.map((iri) => shortenIri(iri, prefixes)),
                         ...resourceKinds.map((kind) => t(`term.${kind}`)),

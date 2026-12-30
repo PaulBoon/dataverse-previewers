@@ -38,6 +38,21 @@ export function toLanguageTag(locale) {
   return locale.replace(/_/g, '-');
 }
 
+// Fallback for browsers without Intl.Locale text info, such as Firefox.
+const RTL_LANGUAGES = new Set(['ar', 'arc', 'ckb', 'dv', 'fa', 'he', 'ks', 'ps', 'sd', 'ug', 'ur', 'yi']);
+
+/** Returns `rtl` or `ltr` for a locale such as `ar_LB`. */
+export function textDirection(locale) {
+  try {
+    const info = new Intl.Locale(toLanguageTag(locale));
+    const direction = (info.getTextInfo?.() ?? info.textInfo)?.direction;
+    if (direction === 'rtl' || direction === 'ltr') return direction;
+  } catch {
+    // Fall through to the language list.
+  }
+  return RTL_LANGUAGES.has(locale.split('_')[0].toLowerCase()) ? 'rtl' : 'ltr';
+}
+
 function intlFor(locale) {
   const tag = toLanguageTag(locale);
   try {
@@ -61,6 +76,7 @@ export function messagesFrom(json) {
  */
 export function createTranslator(locale, messages) {
   const { numbers, plurals } = intlFor(locale);
+  const direction = textDirection(locale);
   const categories = PLURAL_CATEGORIES.filter((category) => (
     plurals.resolvedOptions().pluralCategories.includes(category)
   ));
@@ -77,7 +93,9 @@ export function createTranslator(locale, messages) {
   }
 
   function formatParam(value) {
-    return typeof value === 'number' ? numbers.format(value) : value;
+    if (typeof value === 'number') return numbers.format(value);
+    // Isolate inserted text such as IRIs so it cannot reorder a right-to-left sentence.
+    return direction === 'rtl' && typeof value === 'string' ? `\u2068${value}\u2069` : value;
   }
 
   /** Returns message parts; non-text parameters such as React elements are kept as separate parts. */
@@ -97,6 +115,7 @@ export function createTranslator(locale, messages) {
   translate.parts = parts;
   translate.number = (value) => numbers.format(value);
   translate.locale = locale;
+  translate.direction = direction;
   translate.messages = messages;
   return translate;
 }
@@ -108,6 +127,10 @@ export function setTranslations(locale, messages) {
 
 export function getTranslations() {
   return { locale: active.locale, messages: active.messages };
+}
+
+export function getTextDirection() {
+  return active.direction;
 }
 
 export function t(key, ...params) {
@@ -154,5 +177,9 @@ export async function loadTranslations(baseUrl, requested, bundledEnglish) {
     if (json) localized = messagesFrom(json);
     else locale = DEFAULT_LOCALE;
   }
+  // Keep the requested region for number formatting and `lang`, e.g. `ar_LB` uses Arabic-Indic digits.
+  const regional = normalizeLocale(requested);
+  const language = (code) => code.split('_')[0].toLowerCase();
+  if (regional && language(regional) === language(locale)) locale = regional;
   return setTranslations(locale, { ...english, ...localized });
 }

@@ -19,3 +19,7 @@ files:
 - ./dist/rdf-preview-config.json
 - ./dist/rdf-i18n-en.json
 - ./dist/rdf-i18n-nl.json
+- ./dist/rdf-i18n-fr.json
+- ./dist/rdf-i18n-es.json
+- ./dist/rdf-i18n-de.json
+- ./dist/rdf-i18n-ar.json

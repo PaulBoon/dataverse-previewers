@@ -83,6 +83,7 @@ export default function GraphView({
           <input
             type="search"
             maxLength={maxSearchLength}
+            dir="auto"
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             placeholder={t('graph.filterPlaceholder')}
@@ -409,6 +410,7 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
               ref={searchRef}
               type="search"
               maxLength={maxSearchLength}
+              dir="auto"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('graph.searchPlaceholder')}
@@ -426,7 +428,7 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
                   <button type="button" onClick={() => jumpTo(node.id)} title={node.term.value}>
                     <span className={`graph-swatch graph-swatch-${node.shape}`} style={{ background: node.color }} aria-hidden="true" />
                     <span className="graph-search-label">
-                      {node.label}{node.term.language && ` @${node.term.language}`}
+                      <bdi>{node.label}</bdi>{node.term.language && ` @${node.term.language}`}
                     </span>
                     {!graph.hasNode(node.id) && <span className="graph-search-hidden">{t('graph.hidden')}</span>}
                   </button>
@@ -462,7 +464,7 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
                 }}
               >
                 <span className={`graph-swatch graph-swatch-${entry.shape}`} style={{ background: entry.color }} aria-hidden="true" />
-                {label}
+                <bdi>{label}</bdi>
                 <span className="graph-legend-count">{formatNumber(entry.count)}</span>
               </button>
             </li>
@@ -472,6 +474,7 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
       <div className="graph-workspace">
         <div
           className="graph-frame"
+          dir="ltr"
           ref={containerRef}
           role="img"
           tabIndex={0}

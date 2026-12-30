@@ -54,16 +54,16 @@ function NodeDetails({ graph, index, node, layingOut, onJumpTo, onInspectEdge, o
         <dt>{t('graph.termKind')}</dt>
         <dd>{t(`term.${term.termType}`)}</dd>
         <dt>{term.termType === 'NamedNode' ? t('graph.fullIri') : t('graph.value')}</dt>
-        <dd><code>{termValue(node)}</code></dd>
+        <dd><code dir="auto">{termValue(node)}</code></dd>
         {term.language && <><dt>{t('graph.language')}</dt><dd>{term.language}</dd></>}
-        {term.datatype && <><dt>{t('graph.datatype')}</dt><dd><code>{term.datatype.value}</code></dd></>}
+        {term.datatype && <><dt>{t('graph.datatype')}</dt><dd><code dir="ltr">{term.datatype.value}</code></dd></>}
         {types.length > 0 && (
           <>
             <dt>{t('graph.rdfTypes', types.length)}</dt>
             <dd>
               <ul>
                 {types.slice(0, 5).map((typeId) => (
-                  <li key={typeId}><code>{index.nodes.get(typeId).term.value}</code></li>
+                  <li key={typeId}><code dir="ltr">{index.nodes.get(typeId).term.value}</code></li>
                 ))}
               </ul>
               {types.length > 5 && <p>{t('graph.moreTypes')}</p>}
@@ -101,9 +101,9 @@ function NodeDetails({ graph, index, node, layingOut, onJumpTo, onInspectEdge, o
             <small>{t(`graph.direction.${direction}`)}{!edgeShown && ` ${t('graph.hiddenEdge')}`}</small>
             {edgeShown ? (
               <button type="button" className="graph-term-button" onClick={() => onInspectEdge(key)} title={predicate.value}>
-                {termLabel(predicate, index.prefixes)}
+                <bdi dir="ltr">{termLabel(predicate, index.prefixes)}</bdi>
               </button>
-            ) : <code title={predicate.value}>{termLabel(predicate, index.prefixes)}</code>}
+            ) : <code dir="ltr" title={predicate.value}>{termLabel(predicate, index.prefixes)}</code>}
             {other.id !== id && (
               <button
                 type="button"
@@ -112,7 +112,7 @@ function NodeDetails({ graph, index, node, layingOut, onJumpTo, onInspectEdge, o
                 onClick={() => onJumpTo(other.id)}
                 title={termValue(other)}
               >
-                {other.label}{other.term.language && ` @${other.term.language}`}
+                <bdi>{other.label}</bdi>{other.term.language && ` @${other.term.language}`}
               </button>
             )}
             {graphName !== undefined && <small>{t('graph.inGraph', graphName)}</small>}
@@ -136,11 +136,11 @@ function EdgeDetails({ graph, index, edge, onJumpTo }) {
         <dt>{t('graph.subject')}</dt>
         <dd><Endpoint node={subject} onJumpTo={onJumpTo} /></dd>
         <dt>{t('graph.predicate')}</dt>
-        <dd><code>{attrs.title}</code></dd>
+        <dd><code dir="ltr">{attrs.title}</code></dd>
         <dt>{t('graph.object')}</dt>
         <dd><Endpoint node={object} onJumpTo={onJumpTo} /></dd>
         <dt>{t('graph.graph')}</dt>
-        <dd>{attrs.graphName === undefined ? t('graph.defaultGraph') : <code>{attrs.graphName}</code>}</dd>
+        <dd>{attrs.graphName === undefined ? t('graph.defaultGraph') : <code dir="ltr">{attrs.graphName}</code>}</dd>
       </dl>
     </>
   );
@@ -150,10 +150,10 @@ function Endpoint({ node, onJumpTo }) {
   return (
     <>
       <button type="button" className="graph-term-button" onClick={() => onJumpTo(node.id)}>
-        <code>{termValue(node)}</code>
+        <code dir="auto">{termValue(node)}</code>
       </button>
       {node.term.language && <small>{t('graph.languageValue', node.term.language)}</small>}
-      {node.term.datatype && <small><Message id="graph.datatypeValue" params={[<code>{node.term.datatype.value}</code>]} /></small>}
+      {node.term.datatype && <small><Message id="graph.datatypeValue" params={[<code dir="ltr">{node.term.datatype.value}</code>]} /></small>}
     </>
   );
 }

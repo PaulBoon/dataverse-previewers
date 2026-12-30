@@ -43,7 +43,7 @@ export default function SparqlView({ prefixes, result, loading, error, onRun, li
       <form className="sparql-form" onSubmit={submit}>
         <label>
           <span className="sparql-label">{t('sparql.queryLabel')}</span>
-          <span className="sparql-editor">
+          <span className="sparql-editor" dir="ltr">
             <span
               ref={highlightRef}
               className="sparql-highlight"
@@ -132,7 +132,7 @@ function SparqlResult({ result, prefixes }) {
                   const term = result.type === 'bindings'
                     ? row[columnIndex]
                     : row[QUAD_COLUMNS[columnIndex]];
-                  return <td key={header}>{term ? formatTerm(term, prefixes) : '—'}</td>;
+                  return <td key={header}>{term ? <span dir="ltr">{formatTerm(term, prefixes)}</span> : '—'}</td>;
                 })}
               </tr>
             ))}

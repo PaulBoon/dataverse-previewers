@@ -3,13 +3,13 @@ import test from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 
 import {
-  createTranslator, loadTranslations, normalizeLocale, pickLocale, t,
+  createTranslator, getTranslations, loadTranslations, normalizeLocale, pickLocale, t, textDirection,
 } from './i18n.js';
 
 const publicDir = new URL('../public/', import.meta.url);
 const readJson = (name) => JSON.parse(readFileSync(new URL(name, publicDir), 'utf8'));
 const english = readJson('rdf-i18n-en.json');
-const params = (message) => [...message.matchAll(/\$\d+/g)].map(([param]) => param).sort();
+const params = (message) => [...new Set(message.match(/\$\d+/g))].sort();
 
 test('substitutes parameters, formats numbers, and chooses plural forms', () => {
   const translate = createTranslator('nl', {
@@ -26,12 +26,28 @@ test('substitutes parameters, formats numbers, and chooses plural forms', () => 
   assert.deepEqual(translate.parts('rows', 2, element), ['2', ' rijen in ', element]);
 });
 
+test('detects right-to-left locales and isolates their string parameters', () => {
+  assert.equal(textDirection('ar_LB'), 'rtl');
+  assert.equal(textDirection('he'), 'rtl');
+  assert.equal(textDirection('nl'), 'ltr');
+
+  const arabic = createTranslator('ar', {
+    rows: '{{PLURAL:$1|zero|one|two|few|many|other}}',
+    label: 'IRI: $1',
+  });
+  assert.equal(arabic.direction, 'rtl');
+  assert.deepEqual([0, 1, 2, 3, 11, 100].map((n) => arabic('rows', n)),
+    ['zero', 'one', 'two', 'few', 'many', 'other']);
+  assert.equal(arabic('label', 'http://x/'), 'IRI: \u2068http://x/\u2069');
+  assert.equal(createTranslator('nl', { label: 'IRI: $1' })('label', 'http://x/'), 'IRI: http://x/');
+});
+
 test('normalizes locales and falls back from region to language to English', () => {
   assert.equal(normalizeLocale('pt-br'), 'pt_BR');
   assert.equal(normalizeLocale('../en'), null);
   assert.equal(pickLocale('nl_BE', ['en', 'nl']), 'nl');
   assert.equal(pickLocale('pt-br', ['en', 'pt_BR']), 'pt_BR');
-  assert.equal(pickLocale('de', ['en', 'nl']), 'en');
+  assert.equal(pickLocale('it', ['en', 'nl']), 'en');
   assert.equal(pickLocale('../../evil', ['en', 'nl']), 'en');
 });
 
@@ -43,10 +59,12 @@ test('requests only listed locales and falls back to bundled English', async (t2
     return Response.json({ 'app.title': 'RDF-voorbeeld' });
   });
   const base = 'https://example.org/previewers/RDFPreview.html';
-  await loadTranslations(base, 'de', english);
+  await loadTranslations(base, 'it', english);
   assert.equal(t('app.title'), english['app.title']);
+  assert.equal(getTranslations().locale, 'en');
   await loadTranslations(base, 'nl_BE', english);
   assert.equal(t('app.title'), 'RDF-voorbeeld');
+  assert.equal(getTranslations().locale, 'nl_BE');
   assert.equal(t('tab.source'), english['tab.source']);
   assert.deepEqual(requested, [
     '/previewers/rdf-i18n-en.json', '/previewers/rdf-i18n-en.json', '/previewers/rdf-i18n-nl.json',

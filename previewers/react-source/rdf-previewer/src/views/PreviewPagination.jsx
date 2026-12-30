@@ -76,7 +76,7 @@ export default function PreviewPagination({ label, result, onPage }) {
             aria-describedby={pageCountId} />
         </label>
         <span id={pageCountId}>{t('pagination.of', pageCount)}</span>
-        <button type="submit" aria-label={t('pagination.goToPage')}>{t('pagination.go')} <span aria-hidden="true">&rarr;</span></button>
+        <button type="submit" aria-label={t('pagination.goToPage')}>{t('pagination.go')} <span className="mirror-rtl" aria-hidden="true">&rarr;</span></button>
       </form>
       <button type="button" aria-label={t('pagination.nextPage')} disabled={page === pageCount} onClick={(event) => navigate(event, page + 1)}>
         {t('pagination.next')} <span aria-hidden="true">&rsaquo;</span>

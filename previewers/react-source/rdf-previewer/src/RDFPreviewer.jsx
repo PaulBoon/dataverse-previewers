@@ -160,10 +160,11 @@ export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
   function moveTabFocus(event, id) {
     const enabled = tabs.filter((tab) => !isTabDisabled(tab.id));
     const index = enabled.findIndex((tab) => tab.id === id);
+    const step = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
     let next;
     switch (event.key) {
-      case 'ArrowLeft': next = (index - 1 + enabled.length) % enabled.length; break;
-      case 'ArrowRight': next = (index + 1) % enabled.length; break;
+      case 'ArrowLeft': next = (index - step + enabled.length) % enabled.length; break;
+      case 'ArrowRight': next = (index + step + enabled.length) % enabled.length; break;
       case 'Home': next = 0; break;
       case 'End': next = enabled.length - 1; break;
       default: return;

@@ -54,6 +54,7 @@ export default function ResourceView({ worker, prefixes, maxSearchLength }) {
           <input
             type="search"
             maxLength={maxSearchLength}
+            dir="auto"
             value={request.filter}
             onChange={(event) => setRequest({ page: 1, filter: event.target.value })}
             placeholder={t('resources.filterPlaceholder')}
@@ -91,7 +92,7 @@ function ResourceCard({ group, prefixes, subjectIds, jump }) {
   return (
     <article className="resource-card" id={id} aria-labelledby={`${id}-heading`} tabIndex={-1}>
       <h3 id={`${id}-heading`} title={group.term.value}>
-        {termLabel(group.term, prefixes)}
+        <span dir="ltr">{termLabel(group.term, prefixes)}</span>
         {(group.start > 0 || group.end < group.total) && (
           <small className="resource-statement-range">
             {` · ${t('resources.cardRange', group.start + 1, group.end, group.total)}`}
@@ -117,7 +118,7 @@ function ResourceCard({ group, prefixes, subjectIds, jump }) {
 function Term({ term, prefixes, subjectIds, jump }) {
   if ((term.termType === 'NamedNode' || term.termType === 'BlankNode') && subjectIds.has(term.id)) {
     return (
-      <a href={`#${anchorId(term.id)}`} title={term.value} onClick={(event) => {
+      <a href={`#${anchorId(term.id)}`} dir="ltr" title={term.value} onClick={(event) => {
         event.preventDefault();
         jump(term.id);
       }}>
@@ -147,7 +148,7 @@ function Term({ term, prefixes, subjectIds, jump }) {
     );
 
     if (!externalUrl) {
-      return <span title={term.value}>{label}</span>;
+      return <span dir="ltr" title={term.value}>{label}</span>;
     }
 
     return (
@@ -155,6 +156,7 @@ function Term({ term, prefixes, subjectIds, jump }) {
         href={externalUrl}
         target="_blank"
         rel="noreferrer"
+        dir="ltr"
         title={term.value}
       >
         {label}
@@ -163,8 +165,8 @@ function Term({ term, prefixes, subjectIds, jump }) {
   }
   if (term.termType === 'Literal') {
     return (
-      <span className="literal" title={term.datatype?.value}>
-        “{term.value}”
+      <span className="literal" dir="ltr" title={term.datatype?.value}>
+        “<bdi>{term.value}</bdi>”
         {term.language && <span className="term-tag">@{term.language}</span>}
         {!term.language && term.datatype?.value && (
           <span className="term-tag">^^{termLabel(term.datatype, prefixes)}</span>
@@ -172,7 +174,7 @@ function Term({ term, prefixes, subjectIds, jump }) {
       </span>
     );
   }
-  return <span className="blank-node">_:{term.value}</span>;
+  return <span className="blank-node" dir="ltr">_:{term.value}</span>;
 }
 
 function anchorId(id) {

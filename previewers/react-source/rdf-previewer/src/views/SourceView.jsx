@@ -160,7 +160,7 @@ export default function SourceView({ worker, lineCount, errors, format, maxSearc
         }}>
           <label className="filter-control">
             {t('source.find')}
-            <input type="search" maxLength={maxSearchLength} value={query} onChange={(event) => {
+            <input type="search" dir="auto" maxLength={maxSearchLength} value={query} onChange={(event) => {
               setQuery(event.target.value);
               setFindRequest(null);
             }} />
@@ -192,7 +192,7 @@ export default function SourceView({ worker, lineCount, errors, format, maxSearc
           <PreviewPagination label={t('tab.source')} result={result} onPage={(page) => setRequest({ page })} />
         )}
       </div>
-      <div className="code-frame" role="region" aria-label={t('source.codeLabel')} aria-busy={busy} tabIndex={0}>
+      <div className="code-frame" dir="ltr" role="region" aria-label={t('source.codeLabel')} aria-busy={busy} tabIndex={0}>
         {busy && <SourceLineSkeleton />}
         {visibleResult && <SourcePageLines result={visibleResult} format={format} errorsByLine={errorsByLine} />}
       </div>
