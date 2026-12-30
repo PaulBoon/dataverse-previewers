@@ -345,4 +345,39 @@ http://localhost:5173/RDFPreview.html?siteUrl=https://demo.dataverse.org&fileid=
 
 This local URL may not retrieve the file unless the Dataverse server permits the
 Vite development origin through its CORS configuration. The deployed previewer
-has the same browser CORS requirements.
+has the same browser CORS requirements. 
+
+### Testing tips
+
+For testing the previewer without deploying on a Dataverse instance, use Python's built-in web server as a temporary mock serving a copy of `dist`, plus a fake Dataverse file-access URL. 
+
+You can create it like this to test the Arabic translation for instance:
+
+```
+cd ~/git/gdcc/dataverse-previewers/previewers/react-source/rdf-previewer
+npm run build
+
+# Copy the build and add a fake Dataverse file endpoint
+rm -rf /tmp/rdf-mock && mkdir -p /tmp/rdf-mock/api/access/datafile
+cp -r dist/* /tmp/rdf-mock/
+cat > /tmp/rdf-mock/api/access/datafile/1 <<'EOF'
+@prefix ex: <http://example.org/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+ex:alice a ex:Person ; rdfs:label "أليس"@ar , "Alice"@en ; ex:knows ex:bob .
+ex:bob a ex:Person ; rdfs:label "Bob" ; ex:age 42 .
+EOF
+
+# Serve it (Ctrl+C to stop)
+cd /tmp/rdf-mock && python3 -m http.server 4182 --bind 127.0.0.1
+```
+
+Where the code is in `~/git/gdcc/dataverse-previewers`, so change it to where you have the previewers. 
+If the parsing fails, this is probably because the shell (oh-my-zsh)did some escaping with that `cat` command. Just edit the file instead and make sure the content is correct Turtle. 
+
+
+Then open:
+```
+http://127.0.0.1:4182/RDFPreview.html?siteUrl=http://127.0.0.1:4182&fileid=1
+```
+
+Add `&locale=ar` to test the Dataverse parameter for Arabic, or leave it out to test detection from the browser's languages. 
