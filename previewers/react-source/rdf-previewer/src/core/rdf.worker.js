@@ -16,6 +16,8 @@ let resourcePage;
 let prefixes;
 let subjectOrder;
 let limits = DEFAULT_LIMITS;
+let enableGraph = true;
+let enableSparql = true;
 
 self.onmessage = async ({ data }) => {
   if (data.type === 'source-find') {
@@ -52,6 +54,7 @@ self.onmessage = async ({ data }) => {
   }
   if (data.type === 'sparql') {
     try {
+      if (!enableSparql) throw new Error('The SPARQL view is disabled.');
       if (!store) throw new Error('The RDF Store is not ready.');
       const { result, error } = await runSparql(store, data.query, limits);
       if (error !== undefined) throw new Error(error);
@@ -83,6 +86,7 @@ self.onmessage = async ({ data }) => {
   }
   if (data.type === 'full-graph') {
     try {
+      if (!enableGraph) throw new Error('The Graph view is disabled.');
       const quadLimit = data.quadLimit ?? MAX_VISIBLE_QUADS;
       if (!Number.isInteger(quadLimit) || quadLimit < MAX_VISIBLE_QUADS || quadLimit > MAX_QUADS) {
         throw new Error(`The graph quad limit must be an integer between ${MAX_VISIBLE_QUADS} and ${MAX_QUADS}.`);
@@ -103,6 +107,8 @@ self.onmessage = async ({ data }) => {
   }
   try {
     limits = data.limits ?? DEFAULT_LIMITS;
+    enableGraph = data.enableGraph !== false;
+    enableSparql = data.enableSparql !== false;
     const { response, contentType, baseIRI, size } = await fetchDataverseResponse(data.search);
     self.postMessage({ type: 'metadata', contentType, size });
     const {
@@ -111,6 +117,7 @@ self.onmessage = async ({ data }) => {
       contentType,
       baseIRI,
       limits,
+      includeGraphPreview: enableGraph,
       onProgress: (progress) => self.postMessage({ type: 'progress', ...progress }),
     });
     store = loadedStore;

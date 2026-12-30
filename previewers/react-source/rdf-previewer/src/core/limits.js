@@ -6,6 +6,8 @@ export const DEFAULT_LIMITS = Object.freeze({
   sparqlTimeoutSeconds: 15,
 });
 
+const DEFAULT_CONFIG = Object.freeze({ ...DEFAULT_LIMITS, enableGraph: true, enableSparql: true });
+
 const CEILINGS = {
   maxDownloadMiB: 100,
   maxQuads: 500_000,
@@ -14,34 +16,37 @@ const CEILINGS = {
   sparqlTimeoutSeconds: 120,
 };
 
-export async function loadLimits(url) {
+export async function loadPreviewConfig(url) {
   try {
     const response = await fetch(url, {
       cache: 'no-cache',
       redirect: 'error',
       signal: AbortSignal.timeout(3_000),
     });
-    if (response.status === 404) return DEFAULT_LIMITS;
+    if (response.status === 404) return DEFAULT_CONFIG;
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const overrides = await response.json();
     if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) {
       throw new Error('Expected a JSON object.');
     }
 
-    const limits = { ...DEFAULT_LIMITS };
+    const config = { ...DEFAULT_CONFIG };
     for (const [key, value] of Object.entries(overrides)) {
-      if (!Object.hasOwn(CEILINGS, key)) {
+      if (key === 'enableGraph' || key === 'enableSparql') {
+        if (typeof value === 'boolean') config[key] = value;
+        else console.warn(`RDF preview config: "${key}" must be true or false; using the default.`);
+      } else if (!Object.hasOwn(CEILINGS, key)) {
         console.warn(`RDF preview config: ignoring unknown setting "${key}".`);
       } else if (!Number.isSafeInteger(value) || value < 1 || value > CEILINGS[key]) {
         console.warn(`RDF preview config: "${key}" must be an integer from 1 to ${CEILINGS[key]}; using the default.`);
       } else {
-        limits[key] = value;
+        config[key] = value;
       }
     }
-    return limits;
+    return config;
   } catch (error) {
-    console.warn('RDF preview config could not be loaded; using default limits.', error);
-    return DEFAULT_LIMITS;
+    console.warn('RDF preview config could not be loaded; using defaults.', error);
+    return DEFAULT_CONFIG;
   }
 }
 

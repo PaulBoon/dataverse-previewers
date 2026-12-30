@@ -36,6 +36,16 @@ test('enforces configured download and Store limits independently', async () => 
   assert.equal(result.downloadTruncated, true);
 });
 
+test('keeps RDF and Source available without preparing the Graph preview', async () => {
+  const source = '<urn:a> <urn:p> <urn:o> .';
+  const result = await loadRdfStream(textStream(source), { includeGraphPreview: false });
+
+  assert.equal(result.store.size, 1);
+  assert.equal(result.totalQuads, 1);
+  assert.deepEqual(result.sourceLines, [source]);
+  assert.deepEqual(result.quads, []);
+});
+
 function oversizedStream(prefix, tail, bytesOverLimit = 1) {
   const bytes = new Uint8Array(PREVIEW_BYTES + bytesOverLimit).fill(0x20);
   const ending = encoder.encode(tail);

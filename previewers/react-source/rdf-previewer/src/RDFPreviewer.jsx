@@ -11,7 +11,7 @@ import { afterPreviewPaint } from './views/PreviewPagination';
 const GraphView = lazy(() => import('./views/GraphView'));
 const SparqlView = lazy(() => import('./views/SparqlView'));
 
-const tabs = [
+const allTabs = [
   { id: 'overview', label: 'Overview' },
   { id: 'resources', label: 'Resources' },
   { id: 'source', label: 'Source' },
@@ -22,7 +22,10 @@ const tabs = [
 /** 
  * @description RDF previewer component with tabs for Resources, Source, and Graph views.
  */
-export default function RDFPreviewer({ limits }) {
+export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
+  const tabs = allTabs.filter(({ id }) => (
+    (id !== 'graph' || enableGraph) && (id !== 'sparql' || enableSparql)
+  ));
   const [parsed, setParsed] = useState(null);
   const [progress, setProgress] = useState({ quads: 0, bytes: 0 });
   const [contentType, setContentType] = useState('');
@@ -92,7 +95,7 @@ export default function RDFPreviewer({ limits }) {
       };
       worker.onerror = () => fail('The RDF background loader failed.');
       worker.onmessageerror = () => fail('Could not read the RDF background loader result.');
-      worker.postMessage({ search: window.location.search, limits });
+      worker.postMessage({ search: window.location.search, limits, enableGraph, enableSparql });
     } catch (reason) {
       fail(reason instanceof Error ? reason.message : 'Unable to start the RDF background loader.');
     }
@@ -100,7 +103,7 @@ export default function RDFPreviewer({ limits }) {
       worker?.terminate();
       workerRef.current = null;
     };
-  }, [limits]);
+  }, [limits, enableGraph, enableSparql]);
 
   const requestOverview = useCallback((classId = null, propertyPath = [], allProperties = false, valueLimit) => {
     const requestId = ++overviewRequestIdRef.current;
@@ -219,7 +222,7 @@ export default function RDFPreviewer({ limits }) {
             {parsed.truncated && `Parsing stopped at the ${limits.maxQuads.toLocaleString()}-quad Store limit. `}
             {parsed.totalQuads.toLocaleString()} quads loaded.
             {partialPreviewMessage}
-            {parsed.totalQuads > parsed.quads.length && (
+            {enableGraph && parsed.totalQuads > parsed.quads.length && (
               ` Graphs default to ${MAX_VISIBLE_QUADS.toLocaleString()} quads; increase the force-directed quad limit to use more.`
             )}
             {parsed.errors.length > 0 && (

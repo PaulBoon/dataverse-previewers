@@ -9,7 +9,7 @@ const CHUNK_CHARS = 8_192;
 
 export async function loadRdfStream(
   stream,
-  { contentType = '', baseIRI = '', onProgress = () => {}, limits = DEFAULT_LIMITS } = {},
+  { contentType = '', baseIRI = '', onProgress = () => {}, limits = DEFAULT_LIMITS, includeGraphPreview = true } = {},
 ) {
   const { maxDownloadMiB, maxQuads } = limits;
   const maxBytes = maxDownloadMiB * 1024 * 1024;
@@ -35,7 +35,7 @@ export async function loadRdfStream(
     if (!store.addQuad(normalized)) return;
     subjectOrder.add(normalized.subject.id);
     totalQuads++;
-    if (quads.length < MAX_VISIBLE_QUADS) quads.push(normalized.toJSON());
+    if (includeGraphPreview && quads.length < MAX_VISIBLE_QUADS) quads.push(normalized.toJSON());
     if (totalQuads === maxQuads) truncated = true;
   }
 
