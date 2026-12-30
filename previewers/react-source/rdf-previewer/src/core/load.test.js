@@ -116,13 +116,22 @@ test('streams JSON-LD and sniffs the format when the MIME type is generic', asyn
   assert.ok(result.quads.some(({ object }) => object.value === '7'));
 });
 
-test('reports malformed RDF/XML and JSON-LD as parse diagnostics', async () => {
-  const xml = await loadRdfStream(textStream(
-    '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description></rdf:RDF>',
-  ), { contentType: 'application/rdf+xml' });
-  assert.equal(xml.errors.length, 1);
-  assert.ok(xml.errors[0].line >= 1);
+test('reports the exact source line for RDF/XML property and XML syntax errors', async () => {
+  const start = `<?xml version="1.0"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about="urn:a">
+`;
+  for (const ending of [
+    '    <rdf:about>invalid</rdf:about>\n  </rdf:Description>\n</rdf:RDF>',
+    '</rdf:RDF>',
+  ]) {
+    const xml = await loadRdfStream(textStream(start, ending), { contentType: 'application/rdf+xml' });
+    assert.equal(xml.errors.length, 1);
+    assert.equal(xml.errors[0].line, 4, xml.errors[0].message);
+  }
+});
 
+test('reports malformed JSON-LD as a parse diagnostic', async () => {
   const json = await loadRdfStream(textStream('{"@context": {'), {
     contentType: 'application/ld+json',
   });

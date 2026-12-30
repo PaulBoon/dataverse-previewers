@@ -23,13 +23,14 @@ export function detectRdfFormat(contentType = '', sample = '') {
 }
 
 export function diagnosticFromError(error) {
-  // extracts a source line number from an N3 parser error message
-  const lineMatch = error?.message?.match(/line\s+(\d+)(?:\s+at|[,:])/i);
   const contextLine = error?.context?.line ?? error?.line ?? error?.lineNumber;
-  return {
-    line: Number.isFinite(contextLine) ? contextLine : Number(lineMatch?.[1] ?? 1),
-    message: error?.message ?? t('error.parseFailed'),
-  };
+  const message = error?.message ?? t('error.parseFailed');
+  if (Number.isFinite(contextLine)) return { line: contextLine, message };
+
+  // RDF/XML reports either "Line N column M" or a numeric "N:M:" XML position.
+  const lineMatch = message.match(/^(\d+):\d+:/)
+    ?? message.match(/\bline\s+(\d+)(?:\s+column\s+\d+|\s+at|[,:])/i);
+  return { line: Number(lineMatch?.[1] ?? 1), message };
 }
 
 export function parseRdf(source, options = {}) {
