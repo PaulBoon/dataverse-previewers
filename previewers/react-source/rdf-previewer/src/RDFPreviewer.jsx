@@ -1,14 +1,13 @@
-import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { DataFactory } from 'n3';
+import { lazy, startTransition, Suspense, useEffect, useState } from 'react';
 
-import RdfWorker from './core/rdf.worker.js?worker';
-import { formatNumber, getTranslations, t } from './core/i18n';
+import { formatNumber, t } from './core/i18n';
 import { MAX_VISIBLE_QUADS } from './core/load';
 import OverviewView from './views/OverviewView';
 import ResourceView, { ResourceSkeleton } from './views/ResourceView';
 import SourceView, { SourceSkeleton } from './views/SourceView';
 import Message from './views/Message';
 import { afterPreviewPaint } from './views/PreviewPagination';
+import useRdfPreviewWorker from './useRdfPreviewWorker';
 
 const GraphView = lazy(() => import('./views/GraphView'));
 const SparqlView = lazy(() => import('./views/SparqlView'));
@@ -22,136 +21,14 @@ export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
   const tabs = allTabs.filter(({ id }) => (
     (id !== 'graph' || enableGraph) && (id !== 'sparql' || enableSparql)
   ));
-  const [parsed, setParsed] = useState(null);
-  const [progress, setProgress] = useState({ quads: 0, bytes: 0 });
-  const [contentType, setContentType] = useState('');
-  const [fileSize, setFileSize] = useState(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const {
+    worker, parsed, progress, contentType, fileSize, error, loading,
+    overview, overviewLoading, overviewError, fullGraph, graphQuadLimit,
+    fullGraphLoading, fullGraphError, sparqlResult, sparqlLoading, sparqlError,
+    requestOverview, requestFullGraph, runSparql,
+  } = useRdfPreviewWorker({ limits, enableGraph, enableSparql });
   const [activeTab, setActiveTab] = useState('overview');
   const [focusedTab, setFocusedTab] = useState(null);
-  const [overview, setOverview] = useState(null);
-  const [overviewLoading, setOverviewLoading] = useState(false);
-  const [overviewError, setOverviewError] = useState('');
-  const [fullGraph, setFullGraph] = useState(null);
-  const [graphQuadLimit, setGraphQuadLimit] = useState(MAX_VISIBLE_QUADS);
-  const [fullGraphLoading, setFullGraphLoading] = useState(false);
-  const [fullGraphError, setFullGraphError] = useState('');
-  const [sparqlResult, setSparqlResult] = useState(null);
-  const [sparqlLoading, setSparqlLoading] = useState(false);
-  const [sparqlError, setSparqlError] = useState('');
-  const workerRef = useRef(null);
-  const overviewRequestIdRef = useRef(0);
-  const graphRequestIdRef = useRef(0);
-  const sparqlRequestIdRef = useRef(0);
-
-  useEffect(() => {
-    let worker;
-    function fail(message) {
-      setError(message);
-      setLoading(false);
-      worker?.terminate();
-      workerRef.current = null;
-      setFullGraphLoading(false);
-    }
-    try {
-      worker = new RdfWorker();
-      workerRef.current = worker;
-      worker.onmessage = ({ data }) => {
-        if (data.type === 'metadata') {
-          setContentType(data.contentType);
-          setFileSize(data.size);
-        } else if (data.type === 'progress') {
-          setProgress(data);
-        } else if (data.type === 'done') {
-          setParsed({ ...data, quads: data.quads.map((quad) => DataFactory.fromQuad(quad)) });
-          setFileSize(data.size);
-          setLoading(false);
-        } else if (data.type === 'overview' || data.type === 'overview-error') {
-          if (data.requestId !== overviewRequestIdRef.current) return;
-          if (data.type === 'overview') setOverview(data);
-          else setOverviewError(data.message);
-          setOverviewLoading(false);
-        } else if (data.type === 'full-graph') {
-          if (data.requestId !== graphRequestIdRef.current) return;
-          setFullGraph({ model: data.model, quadLimit: data.quadLimit });
-          setFullGraphLoading(false);
-        } else if (data.type === 'graph-error') {
-          if (data.requestId !== graphRequestIdRef.current) return;
-          setFullGraphError(data.message);
-          setFullGraphLoading(false);
-        } else if (data.type === 'sparql' || data.type === 'sparql-error') {
-          if (data.requestId !== sparqlRequestIdRef.current) return;
-          if (data.type === 'sparql') setSparqlResult(data.result);
-          else setSparqlError(data.message);
-          setSparqlLoading(false);
-        } else if (data.type === 'error') {
-          fail(data.message);
-        }
-      };
-      worker.onerror = () => fail(t('error.loaderFailed'));
-      worker.onmessageerror = () => fail(t('error.loaderUnreadable'));
-      worker.postMessage({
-        search: window.location.search, limits, enableGraph, enableSparql, i18n: getTranslations(),
-      });
-    } catch (reason) {
-      fail(reason instanceof Error ? reason.message : t('error.loaderStart'));
-    }
-    return () => {
-      worker?.terminate();
-      workerRef.current = null;
-    };
-  }, [limits, enableGraph, enableSparql]);
-
-  const requestOverview = useCallback((classId = null, propertyPath = [], allProperties = false, valueLimit) => {
-    const requestId = ++overviewRequestIdRef.current;
-    setOverviewError('');
-    setOverviewLoading(true);
-    try {
-      if (!workerRef.current) throw new Error(t('error.loaderUnavailable'));
-      workerRef.current.postMessage({ type: 'overview', requestId, classId, propertyPath, allProperties, valueLimit });
-    } catch (reason) {
-      setOverviewError(reason instanceof Error ? reason.message : t('error.overviewRequest'));
-      setOverviewLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (parsed) requestOverview();
-  }, [parsed, requestOverview]);
-
-  function requestFullGraph(quadLimit = graphQuadLimit) {
-    if (fullGraphLoading && quadLimit === graphQuadLimit) return;
-    const requestId = ++graphRequestIdRef.current;
-    setGraphQuadLimit(quadLimit);
-    setFullGraphError('');
-    setFullGraphLoading(false);
-    if (quadLimit === MAX_VISIBLE_QUADS || fullGraph?.quadLimit === quadLimit) return;
-    if (!workerRef.current) {
-      setFullGraphError(t('error.loaderUnavailable'));
-      return;
-    }
-    try {
-      workerRef.current.postMessage({ type: 'full-graph', quadLimit, requestId });
-      setFullGraphLoading(true);
-    } catch (reason) {
-      setFullGraphError(reason instanceof Error ? reason.message : t('error.graphRequest'));
-    }
-  }
-
-  function runSparql(query) {
-    const requestId = ++sparqlRequestIdRef.current;
-    setSparqlResult(null);
-    setSparqlError('');
-    setSparqlLoading(true);
-    try {
-      if (!workerRef.current) throw new Error(t('error.loaderUnavailable'));
-      workerRef.current.postMessage({ type: 'sparql', requestId, query });
-    } catch (reason) {
-      setSparqlError(reason instanceof Error ? reason.message : t('error.sparqlFailed'));
-      setSparqlLoading(false);
-    }
-  }
 
   function isTabDisabled(id) {
     return loading && (id === 'graph' || id === 'sparql');
@@ -275,14 +152,14 @@ export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
   function renderView(id) {
     if (id === 'resources') return (
       <PreviewPanel loading={loading} Skeleton={ResourceSkeleton}>
-        {parsed && <ResourceView worker={workerRef.current} prefixes={parsed.prefixes} maxSearchLength={limits.maxSearchLength} />}
+        {parsed && <ResourceView worker={worker} prefixes={parsed.prefixes} maxSearchLength={limits.maxSearchLength} />}
       </PreviewPanel>
     );
     if (id === 'source') return (
       <PreviewPanel loading={loading} Skeleton={SourceSkeleton}>
         {parsed && (
           <SourceView
-            worker={workerRef.current}
+            worker={worker}
             lineCount={parsed.sourceLineCount}
             errors={parsed.errors}
             format={parsed.format}

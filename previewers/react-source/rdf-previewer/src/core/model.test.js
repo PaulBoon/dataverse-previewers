@@ -5,7 +5,9 @@ import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 import { Store } from 'n3';
 
-import { buildGraph, groupBySubject, safeExternalUrl, shortenIri } from './model.js';
+import {
+  buildGraph, createPrefixedNameFormatter, groupBySubject, safeExternalUrl, shortenIri,
+} from './model.js';
 import { parseRdf } from './parse.js';
 import { createResourcePager, createSourceFinder } from './preview-pages.js';
 import { queryOverview, summarizeOverview } from './overview.js';
@@ -30,6 +32,17 @@ test('parses Turtle and groups quads by subject', () => {
   assert.equal(parsed.quads.length, 3);
   assert.equal(groupBySubject(parsed.quads).length, 2);
   assert.equal(shortenIri('https://example.org/a', parsed.prefixes), 'ex:a');
+});
+
+test('formats IRIs with the longest matching namespace prefix', () => {
+  const format = createPrefixedNameFormatter({
+    ex: 'https://example.org/',
+    detail: 'https://example.org/detail/',
+  });
+
+  assert.equal(format('https://example.org/detail/item'), 'detail:item');
+  assert.equal(format('https://example.org/item'), 'ex:item');
+  assert.equal(format('https://elsewhere.example/item'), null);
 });
 
 test('only permits HTTP URLs as external RDF resource links', () => {

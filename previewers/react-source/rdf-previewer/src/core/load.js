@@ -15,68 +15,12 @@ export async function loadRdfStream(
 ) {
   const { maxDownloadMiB, maxQuads } = limits;
   const maxBytes = maxDownloadMiB * 1024 * 1024;
-  const store = new Store();
-  const quads = [];
-  const subjectOrder = new Set();
-  const prefixes = { ...commonPrefixes };
-  const errors = [];
+  const session = createRdfStreamSession({ contentType, baseIRI, maxQuads, includeGraphPreview });
   const reader = stream.getReader();
   const decoder = new TextDecoder();
-  let parser;
-  let format;
-  let pending = '';
-  let nextSniff = 1;
-  const sourceLines = [''];
-  let truncated = false;
   let downloadTruncated = false;
-  let totalQuads = 0;
   let bytes = 0;
   let lastProgress = 0;
-
-  function onQuad(quad) {
-    if (truncated) return;
-    const normalized = DataFactory.fromQuad(quad);
-    if (!store.addQuad(normalized)) return;
-    subjectOrder.add(normalized.subject.id);
-    totalQuads++;
-    if (includeGraphPreview && quads.length < MAX_VISIBLE_QUADS) quads.push(normalized.toJSON());
-    if (totalQuads === maxQuads) truncated = true;
-  }
-
-  function onPrefix(prefix, term) {
-    prefixes[prefix] = term.value;
-  }
-
-  async function parseChunks(text) {
-    for (let offset = 0; offset < text.length && !errors.length && !truncated; offset += CHUNK_CHARS) {
-      await parser.write(text.slice(offset, offset + CHUNK_CHARS));
-    }
-  }
-
-  async function write(text, final) {
-    const lines = text.split('\n');
-    sourceLines[sourceLines.length - 1] += lines[0];
-    for (let index = 1; index < lines.length; index++) sourceLines.push(lines[index]);
-
-    if (errors.length || truncated || (!text && !pending)) return;
-    if (!parser) {
-      const sample = pending + text.slice(0, MAX_SNIFF_CHARS - pending.length);
-      const lastSample = final || sample.length === MAX_SNIFF_CHARS;
-      // Avoid rescanning a long, ambiguous prefix for every tiny network chunk.
-      if (lastSample || sample.length >= nextSniff) {
-        format = detectRdfFormat(contentType, sample, lastSample);
-        nextSniff = sample.length * 2;
-      }
-      if (!format) {
-        pending = sample;
-        return;
-      }
-      parser = await createParser({ format, baseIRI, onQuad, onPrefix });
-      if (pending) await parseChunks(pending);
-      pending = '';
-    }
-    await parseChunks(text);
-  }
 
   onProgress({ quads: 0, bytes: 0 });
   try {
@@ -92,40 +36,101 @@ export async function loadRdfStream(
       if (!done) bytes += chunk.byteLength;
       try {
         // Only flush at real EOF; the cutoff can fall inside a token or UTF-8 sequence.
-        await write(done ? decoder.decode() : decoder.decode(chunk, { stream: true }), done || downloadTruncated);
-        if (done && !errors.length && !truncated) await parser?.end();
+        await session.write(done ? decoder.decode() : decoder.decode(chunk, { stream: true }), done || downloadTruncated);
+        if (done && session.canEnd()) await session.end();
       } catch (error) {
-        errors.push(diagnosticFromError(error));
+        session.recordError(error);
       }
       if (done || downloadTruncated) break;
       const now = Date.now();
       if (now - lastProgress >= 100) {
-        onProgress({ quads: totalQuads, bytes });
+        onProgress({ quads: session.result.totalQuads, bytes });
         lastProgress = now;
       }
     }
   } finally {
     reader.releaseLock();
-    parser?.destroy();
+    session.destroy();
   }
-  format ??= detectRdfFormat(contentType);
-  if (downloadTruncated && format === 'JSON-LD') {
+  const { result } = session;
+  result.format ??= detectRdfFormat(contentType);
+  if (downloadTruncated && result.format === 'JSON-LD') {
     throw new Error(t('error.jsonLdTooLarge', maxDownloadMiB));
   }
-  onProgress({ quads: totalQuads, bytes });
+  onProgress({ quads: result.totalQuads, bytes });
+  return { ...result, downloadTruncated, bytes };
+}
+
+function createRdfStreamSession({ contentType, baseIRI, maxQuads, includeGraphPreview }) {
+  const result = {
+    store: new Store(),
+    subjectOrder: new Set(),
+    quads: [],
+    totalQuads: 0,
+    prefixes: { ...commonPrefixes },
+    format: undefined,
+    errors: [],
+    truncated: false,
+    sourceLines: [''],
+  };
+  let parser;
+  let pending = '';
+  let nextSniff = 1;
+
+  function onQuad(quad) {
+    if (result.truncated) return;
+    const normalized = DataFactory.fromQuad(quad);
+    if (!result.store.addQuad(normalized)) return;
+    result.subjectOrder.add(normalized.subject.id);
+    result.totalQuads++;
+    if (includeGraphPreview && result.quads.length < MAX_VISIBLE_QUADS) {
+      result.quads.push(normalized.toJSON());
+    }
+    if (result.totalQuads === maxQuads) result.truncated = true;
+  }
+
+  function onPrefix(prefix, term) {
+    result.prefixes[prefix] = term.value;
+  }
+
+  async function parseChunks(text) {
+    for (let offset = 0; offset < text.length && !result.errors.length && !result.truncated; offset += CHUNK_CHARS) {
+      await parser.write(text.slice(offset, offset + CHUNK_CHARS));
+    }
+  }
+
+  async function write(text, final) {
+    const lines = text.split('\n');
+    result.sourceLines[result.sourceLines.length - 1] += lines[0];
+    for (let index = 1; index < lines.length; index++) result.sourceLines.push(lines[index]);
+
+    if (result.errors.length || result.truncated || (!text && !pending)) return;
+    if (!parser) {
+      const sample = pending + text.slice(0, MAX_SNIFF_CHARS - pending.length);
+      const lastSample = final || sample.length === MAX_SNIFF_CHARS;
+      // Avoid rescanning a long, ambiguous prefix for every tiny network chunk.
+      if (lastSample || sample.length >= nextSniff) {
+        result.format = detectRdfFormat(contentType, sample, lastSample);
+        nextSniff = sample.length * 2;
+      }
+      if (!result.format) {
+        pending = sample;
+        return;
+      }
+      parser = await createParser({ format: result.format, baseIRI, onQuad, onPrefix });
+      if (pending) await parseChunks(pending);
+      pending = '';
+    }
+    await parseChunks(text);
+  }
 
   return {
-    store,
-    subjectOrder,
-    quads,
-    totalQuads,
-    prefixes,
-    format,
-    errors,
-    truncated,
-    downloadTruncated,
-    sourceLines,
-    bytes,
+    result,
+    write,
+    end: () => parser?.end(),
+    destroy: () => parser?.destroy(),
+    recordError: (error) => result.errors.push(diagnosticFromError(error)),
+    canEnd: () => !result.errors.length && !result.truncated,
   };
 }
 

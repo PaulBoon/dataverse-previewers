@@ -4,10 +4,10 @@ import 'prismjs/components/prism-turtle';
 import 'prismjs/components/prism-sparql';
 
 import { t } from '../core/i18n';
+import { createPrefixedNameFormatter } from '../core/model';
+import { MAX_SPARQL_RESULTS } from '../core/sparql-constants';
 import Message from './Message';
 
-// Same as MAX_SPARQL_RESULTS; importing core/sparql.js would add a Comunica chunk to the main build.
-const MAX_SPARQL_RESULTS = 1_000;
 const QUAD_COLUMNS = ['subject', 'predicate', 'object', 'graph'];
 const DEFAULT_QUERY = `SELECT ?subject ?predicate ?object
 WHERE {
@@ -19,6 +19,7 @@ export default function SparqlView({ prefixes, result, loading, error, onRun, li
   const { maxSparqlQueryLength, sparqlTimeoutSeconds } = limits;
   const [query, setQuery] = useState(DEFAULT_QUERY.length <= maxSparqlQueryLength ? DEFAULT_QUERY : '');
   const highlightRef = useRef(null);
+  const formatPrefixedName = useMemo(() => createPrefixedNameFormatter(prefixes), [prefixes]);
   const highlightedQuery = useMemo(() => (
     Prism.highlight(query.endsWith('\n') ? `${query}\n` : query, Prism.languages.sparql, 'sparql')
   ), [query]);
@@ -79,7 +80,7 @@ export default function SparqlView({ prefixes, result, loading, error, onRun, li
       </form>
       <p className="visually-hidden" role="status">{announcement}</p>
       {error && <p className="diagnostics" role="alert">{error}</p>}
-      {result && <SparqlResult result={result} prefixes={prefixes} />}
+      {result && <SparqlResult result={result} formatPrefixedName={formatPrefixedName} />}
     </div>
   );
 }
@@ -90,7 +91,7 @@ function resultSummary(result) {
   return t(result.truncated ? 'sparql.rowsAnnouncementTruncated' : 'sparql.rowsAnnouncement', result.rows.length);
 }
 
-function SparqlResult({ result, prefixes }) {
+function SparqlResult({ result, formatPrefixedName }) {
   if (result.type === 'boolean') {
     return (
       <section className="sparql-result">
@@ -132,7 +133,7 @@ function SparqlResult({ result, prefixes }) {
                   const term = result.type === 'bindings'
                     ? row[columnIndex]
                     : row[QUAD_COLUMNS[columnIndex]];
-                  return <td key={header}>{term ? <span dir="ltr">{formatTerm(term, prefixes)}</span> : '—'}</td>;
+                  return <td key={header}>{term ? <span dir="ltr">{formatTerm(term, formatPrefixedName)}</span> : '—'}</td>;
                 })}
               </tr>
             ))}
@@ -146,18 +147,15 @@ function SparqlResult({ result, prefixes }) {
   );
 }
 
-function formatTerm(term, prefixes) {
+function formatTerm(term, formatPrefixedName) {
   if (term.termType === 'NamedNode') {
-    const prefix = Object.entries(prefixes)
-      .sort(([, first], [, second]) => second.length - first.length)
-      .find(([, namespace]) => term.value.startsWith(namespace));
-    return prefix ? `${prefix[0]}:${term.value.slice(prefix[1].length)}` : `<${term.value}>`;
+    return formatPrefixedName(term.value) ?? `<${term.value}>`;
   }
   if (term.termType === 'BlankNode') return `_:${term.value}`;
   if (term.termType === 'Literal') {
     const suffix = term.language ? `@${term.language}`
       : term.datatype && term.datatype.value !== 'http://www.w3.org/2001/XMLSchema#string'
-        ? `^^${formatTerm(term.datatype, prefixes)}`
+      ? `^^${formatTerm(term.datatype, formatPrefixedName)}`
         : '';
     return `"${term.value}"${suffix}`;
   }

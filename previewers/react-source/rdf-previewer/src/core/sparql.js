@@ -1,9 +1,10 @@
 import { DEFAULT_LIMITS, validateSparqlQuery } from './limits.js';
+import { MAX_SPARQL_RESULTS } from './sparql-constants.js';
 import { t } from './i18n.js';
 
 let enginePromise;
 
-export const MAX_SPARQL_RESULTS = 1_000;
+export { MAX_SPARQL_RESULTS } from './sparql-constants.js';
 
 export async function executeSparql(store, query, limit = MAX_SPARQL_RESULTS, maxLength = DEFAULT_LIMITS.maxSparqlQueryLength) {
   validateSparqlQuery(query, maxLength);

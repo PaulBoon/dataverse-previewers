@@ -15,15 +15,19 @@ export function blankNodeChildren(quads, blankNodeId) {
     && quad.subject.id === blankNodeId);
 }
 
-export function shortenIri(value, prefixes) {
+export function createPrefixedNameFormatter(prefixes) {
   const entries = Object.entries(prefixes).sort(
     ([, first], [, second]) => second.length - first.length,
   );
-  for (const [prefix, namespace] of entries) {
-    if (value.startsWith(namespace)) {
-      return `${prefix}:${value.slice(namespace.length)}`;
-    }
-  }
+  return (value) => {
+    const match = entries.find(([, namespace]) => value.startsWith(namespace));
+    return match ? `${match[0]}:${value.slice(match[1].length)}` : null;
+  };
+}
+
+export function shortenIri(value, prefixes) {
+  const prefixedName = createPrefixedNameFormatter(prefixes)(value);
+  if (prefixedName !== null) return prefixedName;
   try {
     const url = new URL(value);
     if (url.hash.length > 1) return `${url.host}${url.pathname}#${url.hash.slice(1)}`;

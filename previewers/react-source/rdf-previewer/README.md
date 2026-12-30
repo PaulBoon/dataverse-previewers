@@ -309,18 +309,24 @@ download limit is not validated. Use a full RDF tool to analyze the full file.
 
 ## Design
 
-The React-independent logic lives in `src/core/`:
+Core logic and worker integration are split across `src/core/` and the UI modules:
 
 - `dataverse.js` resolves callback or direct parameters and retrieves the file.
 - `parse.js` parses RDF with N3 and returns quads, prefixes, and diagnostics.
 - `load.js` streams decoded RDF into a capped Store and prepares bounded view data.
   It lazily selects N3, RDF/XML, or JSON-LD parsing based on the response.
 - `rdf.worker.js` retrieves and parses the file off the main thread.
-- `model.js` groups resources, formats RDF terms, and builds graph data.
+- `useRdfPreviewWorker.js` owns the React-side loading worker lifecycle and
+  asynchronous requests for the Overview, Graph, and SPARQL views.
+- `model.js` groups resources, formats RDF terms, and builds graph data. It also
+  provides the shared longest-prefix formatter used by SPARQL results.
 - `graph.js` indexes graph models (labels, neighbors, `rdf:type` styling) and prepares,
   expands, and searches the Graphology graph used by Sigma.
+- `views/useSigmaGraph.js` manages the Sigma renderer and layout worker lifecycle;
+  `views/graph-renderer.js` contains the Sigma rendering configuration.
 - `layout.worker.js` computes the force-directed node positions.
 - `sparql.js` executes and serializes bounded Comunica query results.
+  `sparql-constants.js` holds the result cap without importing Comunica into the view.
 - `i18n.js` selects and loads the translation files and formats messages. Workers
   receive the active messages from the main thread.
 - `model.test.js` verifies the parser/model behavior.

@@ -1,23 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Sigma, { DEFAULT_STYLES } from 'sigma';
-import {
-  extremityArrow, layerFill, pathCurved, pathLine, pathLoop, sdfCircle, sdfDiamond, sdfSquare,
-} from 'sigma/rendering';
 
 import {
   createGraphIndex, createGraphPreview, expandNode, hiddenNeighborCount, MAX_GRAPH_NODES,
   revealNode, searchNodes,
 } from '../core/graph';
-import LayoutWorker from '../core/layout.worker.js?worker&inline';
 import { MAX_QUADS, MAX_VISIBLE_QUADS } from '../core/load';
 import { buildGraph } from '../core/model';
 import GraphInspector from './GraphInspector';
+import useSigmaGraph from './useSigmaGraph';
 import { formatNumber, t } from '../core/i18n';
 import Message from './Message';
-
-const DIMMED_NODE = '#dde4e8';
-const DIMMED_EDGE = '#eef2f4';
-const ACTIVE_EDGE = '#4d6b78';
 
 /**
  * @description Renders an interactive graph view of RDF triples.
@@ -120,13 +112,8 @@ export default function GraphView({
 }
 
 function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
-  const containerRef = useRef(null);
   const searchRef = useRef(null);
   const inspectorHeadingRef = useRef(null);
-  const rendererRef = useRef(null);
-  const layingOutRef = useRef(false);
-  const [error, setError] = useState('');
-  const [layingOut, setLayingOut] = useState(false);
   const [selection, setSelection] = useState(null);
   const [typeKey, setTypeKey] = useState(null);
   const [query, setQuery] = useState('');
@@ -193,194 +180,13 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
 
   const expandRef = useRef(expand);
   expandRef.current = expand;
+  const eventsRef = useRef(null);
+  eventsRef.current = { selectItem, clearSelection, expand: expandRef.current };
+  const { containerRef, rendererRef, layingOutRef, error, layingOut } = useSigmaGraph(graph, layout, eventsRef);
 
   useEffect(() => {
-    const container = containerRef.current;
-    let renderer;
-    let worker;
-    setError('');
-    setLayingOut(false);
-    layingOutRef.current = false;
     clearSelection();
-    try {
-      renderer = new Sigma(graph, container, {
-        primitives: {
-          depthLayers: [
-            'edges', 'nodes', 'topEdges', 'topNodes', 'selectionLabels',
-            'focusedNode', 'hoveredEdge', 'hoveredNode',
-          ],
-          nodes: {
-            shapes: [sdfCircle(), sdfSquare(), sdfDiamond()],
-            layers: [layerFill()],
-          },
-          edges: {
-            paths: [pathLine(), pathCurved(), pathLoop()],
-            extremities: [extremityArrow()],
-          },
-        },
-        customNodeState: {
-          isDimmed: false, isSelected: false, isInNeighborhood: false, isFocused: false,
-        },
-        customEdgeState: { isDimmed: false, isSelected: false, isIncident: false },
-        styles: {
-          nodes: {
-            ...DEFAULT_STYLES.nodes,
-            shape: { attribute: 'shape', defaultValue: 'circle' },
-            color: {
-              whenState: { isDimmed: true, isHovered: false },
-              then: DIMMED_NODE,
-              else: { attribute: 'color', defaultValue: '#1184a9' },
-            },
-            opacity: { whenState: { isDimmed: true, isHovered: false }, then: 0.4, else: 1 },
-            depth: {
-              whenState: 'isHovered',
-              then: 'hoveredNode',
-              else: {
-                whenState: 'isFocused',
-                then: 'focusedNode',
-                else: { whenState: 'isSelected', then: 'topNodes', else: 'nodes' },
-              },
-            },
-            labelDepth: {
-              whenState: 'isHovered',
-              then: 'hoveredNode',
-              else: {
-                whenState: 'isFocused',
-                then: 'focusedNode',
-                else: { whenState: 'isSelected', then: 'selectionLabels', else: 'nodes' },
-              },
-            },
-            labelSize: 11,
-            labelColor: '#344955',
-            labelVisibility: {
-              whenState: 'isHovered',
-              then: 'visible',
-              else: {
-                whenState: 'isInNeighborhood',
-                then: 'visible',
-                else: { whenState: 'isDimmed', then: 'hidden', else: 'auto' },
-              },
-            },
-            backdropVisibility: {
-              whenState: 'isHovered',
-              then: 'visible',
-              else: { whenState: 'isFocused', then: 'visible', else: 'hidden' },
-            },
-          },
-          edges: {
-            ...DEFAULT_STYLES.edges,
-            head: 'arrow',
-            parallelPath: 'curved',
-            selfLoopPath: 'loop',
-            color: {
-              whenState: 'isHovered',
-              then: ACTIVE_EDGE,
-              else: {
-                whenState: 'isSelected',
-                then: ACTIVE_EDGE,
-                else: { whenState: 'isDimmed', then: DIMMED_EDGE, else: { attribute: 'color' } },
-              },
-            },
-            size: {
-              whenState: 'isHovered',
-              then: 3,
-              else: { whenState: 'isSelected', then: 2, else: { attribute: 'size' } },
-            },
-            depth: {
-              whenState: 'isHovered',
-              then: 'hoveredEdge',
-              else: { whenState: 'isSelected', then: 'topEdges', else: 'edges' },
-            },
-            labelDepth: {
-              whenState: 'isHovered',
-              then: 'hoveredEdge',
-              else: 'selectionLabels',
-            },
-            labelSize: 10,
-            labelColor: ACTIVE_EDGE,
-            labelBackgroundColor: 'rgba(255, 255, 255, 0.9)',
-            labelVisibility: {
-              whenState: 'isHovered',
-              then: 'visible',
-              else: { whenState: 'isIncident', then: 'visible', else: 'hidden' },
-            },
-          },
-        },
-        settings: {
-          itemSizesReference: 'screen',
-          stagePadding: 45,
-          enableEdgeEvents: true,
-          renderEdgeLabels: true,
-        },
-      });
-      rendererRef.current = renderer;
-      renderer.on('enterNode', ({ node }) => {
-        container.title = graph.getNodeAttribute(node, 'title');
-      });
-      renderer.on('leaveNode', () => container.removeAttribute('title'));
-      renderer.on('enterEdge', ({ edge }) => {
-        container.title = graph.getEdgeAttribute(edge, 'title');
-      });
-      renderer.on('leaveEdge', () => container.removeAttribute('title'));
-      renderer.on('clickNode', ({ node }) => {
-        container.focus({ preventScroll: true });
-        selectItem('node', node);
-      });
-      renderer.on('clickEdge', ({ edge }) => {
-        container.focus({ preventScroll: true });
-        selectItem('edge', edge);
-      });
-      renderer.on('doubleClickNode', (payload) => {
-        payload.preventSigmaDefault();
-        expandRef.current(payload.node);
-      });
-      renderer.on('clickStage', clearSelection);
-    } catch (reason) {
-      renderer?.kill();
-      rendererRef.current = null;
-      container.replaceChildren();
-      setError(t('graph.webglError', reason instanceof Error ? reason.message : t('graph.sigmaFailed')));
-      return;
-    }
-    if (layout === 'full' && graph.order > 1) {
-      const finishLayout = () => {
-        worker?.terminate();
-        layingOutRef.current = false;
-        setLayingOut(false);
-      };
-      const failLayout = (message) => {
-        finishLayout();
-        setError(t('graph.layoutError', message));
-      };
-      try {
-        worker = new LayoutWorker();
-        worker.onmessage = ({ data }) => {
-          if (data.type === 'error') {
-            failLayout(data.messageKey ? t(data.messageKey) : data.message);
-            return;
-          }
-          graph.updateEachNodeAttributes((node, attributes) => ({
-            ...attributes,
-            ...data.positions[node],
-          }), { attributes: ['x', 'y'] });
-          finishLayout();
-        };
-        worker.onerror = () => failLayout(t('graph.layoutWorkerFailed'));
-        worker.onmessageerror = () => failLayout(t('graph.layoutUnreadable'));
-        layingOutRef.current = true;
-        setLayingOut(true);
-        worker.postMessage(graph.export());
-      } catch (reason) {
-        failLayout(reason instanceof Error ? reason.message : t('graph.layoutStart'));
-      }
-    }
-    return () => {
-      worker?.terminate();
-      renderer.kill();
-      rendererRef.current = null;
-      container.removeAttribute('title');
-    };
-  }, [graph, layout, clearSelection, selectItem]);
+  }, [graph, layout, clearSelection]);
 
   useEffect(() => {
     const renderer = rendererRef.current;
