@@ -103,11 +103,14 @@ deploy alongside the external previewer, but deployments must replace the
 enabled assets together so all lazy-loaded files stay in sync.
 
 Supported RDF formats are Turtle, N-Triples, N-Quads, TriG, RDF/XML, and JSON-LD.
-The format is selected from the response content type, with basic content sniffing
-when the server returns a generic or missing type. Relative IRIs use the final
-response URL as their base. JSON-LD remote contexts are disabled: inline contexts
-work, but a context URL produces a clear parse diagnostic instead of triggering
-an additional network request.
+The response content type takes precedence. If it is generic or missing, the
+previewer checks for XML markup or JSON across download chunks. It buffers
+only an ambiguous opening, up to 65,536 UTF-16 code units. If the opening
+is still ambiguous at that limit or at end of file, it defaults to Turtle.
+The text `RDF` in a Turtle IRI or literal does not indicate RDF/XML.
+Relative IRIs use the final response URL as their base. JSON-LD remote contexts
+are disabled: inline contexts work, but a context URL produces a clear parse
+diagnostic instead of triggering an additional network request.
 
 ## Keyboard and screen reader navigation
 

@@ -8,7 +8,7 @@ export function parserFormat(contentType) {
   return 'Turtle';
 }
 
-export function detectRdfFormat(contentType = '', sample = '') {
+export function detectRdfFormat(contentType = '', sample = '', final = true) {
   if (/rdf\+xml|application\/xml|text\/xml/i.test(contentType)) return 'RDF/XML';
   if (/ld\+json|application\/json|\+json/i.test(contentType)) return 'JSON-LD';
   if (/n-quads/i.test(contentType)) return 'N-Quads';
@@ -16,9 +16,28 @@ export function detectRdfFormat(contentType = '', sample = '') {
   if (/n-triples/i.test(contentType)) return 'N-Triples';
   if (/turtle/i.test(contentType)) return 'Turtle';
 
-  const text = sample.replace(/^\uFEFF/, '').trimStart();
+  const undecided = final ? 'Turtle' : null;
+  let text = sample.trimStart();
+  if (!text) return undecided;
   if (text.startsWith('{') || text.startsWith('[')) return 'JSON-LD';
-  if (text.startsWith('<') && /(?:<\?xml|rdf:RDF|RDF\b)/i.test(text)) return 'RDF/XML';
+
+  while (text.startsWith('<')) {
+    // A name followed by whitespace can open XML markup, but not a Turtle IRI.
+    const boundary = text.search(/[ \t\r\n>]/);
+    if (boundary === -1) return undecided;
+    if (text[boundary] !== '>') return /^<[!?_:\p{L}]/u.test(text) ? 'RDF/XML' : 'Turtle';
+
+    // Compact XML comments and processing instructions can also be relative IRIs.
+    const comment = text.startsWith('<!--');
+    if (!comment && !text.startsWith('<?')) return 'Turtle';
+    const marker = comment ? '-->' : '?>';
+    const end = text.indexOf(marker, comment ? 4 : 2);
+    if (end === -1) return undecided;
+    // Don't look through a Turtle predicate for a closing marker inside a literal.
+    if (end > boundary && /^\s*(?:<|a\b|#)/.test(text.slice(boundary + 1, end))) return 'Turtle';
+    text = text.slice(end + marker.length).trimStart();
+    if (!text) return undecided;
+  }
   return 'Turtle';
 }
 

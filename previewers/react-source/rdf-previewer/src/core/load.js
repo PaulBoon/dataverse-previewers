@@ -7,6 +7,7 @@ import { t } from './i18n.js';
 export const MAX_QUADS = DEFAULT_LIMITS.maxQuads;
 export const MAX_VISIBLE_QUADS = 10_000;
 const CHUNK_CHARS = 8_192;
+const MAX_SNIFF_CHARS = 65_536;
 
 export async function loadRdfStream(
   stream,
@@ -23,6 +24,8 @@ export async function loadRdfStream(
   const decoder = new TextDecoder();
   let parser;
   let format;
+  let pending = '';
+  let nextSniff = 1;
   const sourceLines = [''];
   let truncated = false;
   let downloadTruncated = false;
@@ -44,24 +47,35 @@ export async function loadRdfStream(
     prefixes[prefix] = term.value;
   }
 
-  async function write(text) {
+  async function parseChunks(text) {
+    for (let offset = 0; offset < text.length && !errors.length && !truncated; offset += CHUNK_CHARS) {
+      await parser.write(text.slice(offset, offset + CHUNK_CHARS));
+    }
+  }
+
+  async function write(text, final) {
     const lines = text.split('\n');
     sourceLines[sourceLines.length - 1] += lines[0];
     for (let index = 1; index < lines.length; index++) sourceLines.push(lines[index]);
-    for (let offset = 0; offset < text.length && !errors.length && !truncated; offset += CHUNK_CHARS) {
-      const chunk = text.slice(offset, offset + CHUNK_CHARS);
-      if (!parser) {
-        parser = await createParser({
-          contentType,
-          sample: chunk,
-          baseIRI,
-          onQuad,
-          onPrefix,
-        });
-        format = parser.format;
+
+    if (errors.length || truncated || (!text && !pending)) return;
+    if (!parser) {
+      const sample = pending + text.slice(0, MAX_SNIFF_CHARS - pending.length);
+      const lastSample = final || sample.length === MAX_SNIFF_CHARS;
+      // Avoid rescanning a long, ambiguous prefix for every tiny network chunk.
+      if (lastSample || sample.length >= nextSniff) {
+        format = detectRdfFormat(contentType, sample, lastSample);
+        nextSniff = sample.length * 2;
       }
-      await parser.write(chunk);
+      if (!format) {
+        pending = sample;
+        return;
+      }
+      parser = await createParser({ format, baseIRI, onQuad, onPrefix });
+      if (pending) await parseChunks(pending);
+      pending = '';
     }
+    await parseChunks(text);
   }
 
   onProgress({ quads: 0, bytes: 0 });
@@ -78,7 +92,7 @@ export async function loadRdfStream(
       if (!done) bytes += chunk.byteLength;
       try {
         // Only flush at real EOF; the cutoff can fall inside a token or UTF-8 sequence.
-        await write(done ? decoder.decode() : decoder.decode(chunk, { stream: true }));
+        await write(done ? decoder.decode() : decoder.decode(chunk, { stream: true }), done || downloadTruncated);
         if (done && !errors.length && !truncated) await parser?.end();
       } catch (error) {
         errors.push(diagnosticFromError(error));
@@ -115,14 +129,11 @@ export async function loadRdfStream(
   };
 }
 
-async function createParser({ contentType, sample, baseIRI, onQuad, onPrefix }) {
-  const format = detectRdfFormat(contentType, sample);
-
+async function createParser({ format, baseIRI, onQuad, onPrefix }) {
   if (format === 'RDF/XML') {
     const { RdfXmlParser } = await import('rdfxml-streaming-parser');
     return streamAdapter(
       new RdfXmlParser({ baseIRI, strict: true, trackPosition: true }),
-      format,
       onQuad,
     );
   }
@@ -140,7 +151,6 @@ async function createParser({ contentType, sample, baseIRI, onQuad, onPrefix }) 
           },
         },
       }),
-      format,
       onQuad,
     );
   }
@@ -158,7 +168,6 @@ async function createParser({ contentType, sample, baseIRI, onQuad, onPrefix }) 
   }, onPrefix);
 
   return {
-    format,
     async write(text) {
       listeners.data(text);
     },
@@ -169,7 +178,7 @@ async function createParser({ contentType, sample, baseIRI, onQuad, onPrefix }) 
   };
 }
 
-function streamAdapter(parser, format, onQuad) {
+function streamAdapter(parser, onQuad) {
   let streamError;
   parser.on('data', onQuad);
   parser.on('error', (error) => {
@@ -188,7 +197,6 @@ function streamAdapter(parser, format, onQuad) {
   }
 
   return {
-    format,
     write(text) {
       return execute((callback) => parser.write(text, callback));
     },

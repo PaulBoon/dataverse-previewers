@@ -104,7 +104,7 @@ test('streams JSON-LD and sniffs the format when the MIME type is generic', asyn
       "@type": "http://www.w3.org/2001/XMLSchema#integer"
     }
   }`;
-  const result = await loadRdfStream(textStream(source.slice(0, 17), source.slice(17)), {
+  const result = await loadRdfStream(textStream(' \n', source.slice(0, 17), source.slice(17)), {
     contentType: 'application/octet-stream',
     baseIRI: 'https://example.org/data/file.jsonld',
   });
@@ -114,6 +114,90 @@ test('streams JSON-LD and sniffs the format when the MIME type is generic', asyn
   assert.equal(result.totalQuads, 2);
   assert.equal(result.quads[0].subject.value, 'https://example.org/data/resource');
   assert.ok(result.quads.some(({ object }) => object.value === '7'));
+});
+
+test('keeps RDF text in Turtle IRIs and literals under a generic MIME type', async () => {
+  for (const source of [
+    '<https://example.org/RDF-data> <https://example.org/p> "v" .',
+    '<urn:a> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <urn:C> .',
+    '<urn:a> <urn:p> "RDF" .',
+  ]) {
+    const result = await loadRdfStream(textStream(source), { contentType: 'application/octet-stream' });
+    assert.deepEqual(result.errors, [], source);
+    assert.equal(result.format, 'Turtle', source);
+    assert.equal(result.totalQuads, 1, source);
+  }
+});
+
+test('resolves comment-like Turtle IRIs rather than treating them as XML', async () => {
+  for (const [source, iri] of [
+    ['<!--notes> <urn:p> <urn:o> .', '!--notes'],
+    ['<!--notes--> <urn:p> <urn:o> .', '!--notes--'],
+    ['<!--notes> <urn:p> "--><rdf:RDF xmlns" .', '!--notes'],
+  ]) {
+    const result = await loadRdfStream(textStream('<!--', source.slice(4)), {
+      contentType: 'application/octet-stream',
+      baseIRI: 'https://example.org/data/file.ttl',
+    });
+    assert.equal(result.format, 'Turtle');
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.totalQuads, 1);
+    assert.equal(result.quads[0].subject.value, `https://example.org/data/${iri}`);
+  }
+});
+
+test('waits for a complete RDF/XML opening across stream and parser chunk boundaries', async () => {
+  const rdf = 'xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:ex="https://example.org/"';
+  const description = '<rdf:Description rdf:about="urn:a"><ex:p>v</ex:p></rdf:Description>';
+  const root = `<rdf:RDF ${rdf}>${description}</rdf:RDF>`;
+  for (const chunks of [
+    ['<rdf:RDF', root.slice(8)],
+    ['<?xml', ' version="1.0"?>\n', root],
+    ['\uFEFF\n', '<', 'rdf:', 'RDF\n', `  ${rdf}>${description}</rdf:RDF>`],
+    ['<!--exported-->\n', '<!-- dataset -->\n', root],
+    [`<!--${'x'.repeat(10_000)}-->\n${root}`],
+    ['<!--a>b "test"-->\n', root],
+    ['<?data?>\n', root],
+    ['<!DOCTYPE rdf:RDF>\n', root],
+  ]) {
+    const result = await loadRdfStream(textStream(...chunks), { contentType: 'application/octet-stream' });
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.format, 'RDF/XML');
+    assert.equal(result.totalQuads, 1);
+    assert.equal(result.quads[0].object.value, 'v');
+    assert.equal(result.sourceLines.join('\n'), chunks.join('').replace(/^\uFEFF/, ''));
+  }
+
+  const typed = await loadRdfStream(textStream('<ex:Thing', ` ${rdf} rdf:about="urn:a"><ex:p>v</ex:p></ex:Thing>`));
+  assert.deepEqual(typed.errors, []);
+  assert.equal(typed.format, 'RDF/XML');
+  assert.equal(typed.totalQuads, 2);
+});
+
+test('parses an undecided prefix at EOF rather than dropping it', async () => {
+  const result = await loadRdfStream(textStream('\n', '<urn:unfinished'));
+  assert.equal(result.format, 'Turtle');
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0].line, 2);
+  assert.deepEqual(result.sourceLines, ['', '<urn:unfinished']);
+});
+
+test('bounds format sniffing without limiting explicitly typed input', async () => {
+  const padding = ' '.repeat(65_535);
+  const json = '{"@id":"urn:s","urn:p":"value"}';
+  const within = await loadRdfStream(textStream(padding, json));
+  assert.equal(within.format, 'JSON-LD');
+  assert.equal(within.totalQuads, 1);
+
+  const beyond = await loadRdfStream(textStream(padding, ' ' + json));
+  assert.equal(beyond.format, 'Turtle');
+  assert.equal(beyond.errors.length, 1);
+  assert.deepEqual(beyond.sourceLines, [padding + ' ' + json]);
+
+  const explicit = await loadRdfStream(textStream(padding, ' ' + json), { contentType: 'application/ld+json' });
+  assert.equal(explicit.format, 'JSON-LD');
+  assert.equal(explicit.totalQuads, 1);
+  assert.deepEqual(explicit.errors, []);
 });
 
 test('reports the exact source line for RDF/XML property and XML syntax errors', async () => {
