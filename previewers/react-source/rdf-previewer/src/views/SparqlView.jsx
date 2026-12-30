@@ -15,6 +15,7 @@ export default function SparqlView({ prefixes, result, loading, error, onRun }) 
   const highlightedQuery = useMemo(() => (
     Prism.highlight(query.endsWith('\n') ? `${query}\n` : query, Prism.languages.sparql, 'sparql')
   ), [query]);
+  const announcement = loading ? 'Running SPARQL query.' : result && resultSummary(result);
 
   function submit(event) {
     event.preventDefault();
@@ -60,24 +61,32 @@ export default function SparqlView({ prefixes, result, loading, error, onRun }) 
           </span>
         </div>
       </form>
+      <p className="visually-hidden" role="status">{announcement}</p>
       {error && <p className="diagnostics" role="alert">{error}</p>}
       {result && <SparqlResult result={result} prefixes={prefixes} />}
     </div>
   );
 }
 
+function resultSummary(result) {
+  if (result.type === 'boolean') return `Result: ${result.value}.`;
+  if (result.type === 'void') return 'Query completed without returning rows.';
+  const count = result.rows.length;
+  return `${count.toLocaleString()} ${count === 1 ? 'result row' : 'result rows'}${result.truncated ? ', additional rows omitted' : ''}.`;
+}
+
 function SparqlResult({ result, prefixes }) {
   if (result.type === 'boolean') {
     return (
-      <section className="sparql-result" aria-live="polite">
+      <section className="sparql-result">
         <h3>Result</h3>
-        <output className={`sparql-boolean sparql-boolean-${result.value}`}>{String(result.value)}</output>
+        <span className={`sparql-boolean sparql-boolean-${result.value}`}>{String(result.value)}</span>
       </section>
     );
   }
   if (result.type === 'void') {
     return (
-      <section className="sparql-result" aria-live="polite">
+      <section className="sparql-result">
         <h3>Query completed</h3>
         <p>The operation returned no rows.</p>
       </section>
@@ -88,16 +97,16 @@ function SparqlResult({ result, prefixes }) {
     ? result.variables
     : ['Subject', 'Predicate', 'Object', 'Graph'];
   return (
-    <section className="sparql-result" aria-live="polite">
+    <section className="sparql-result">
       <div className="sparql-result-heading">
-        <h3>Results</h3>
+        <h3 id="sparql-results-heading">Results</h3>
         <span>
           {result.rows.length.toLocaleString()} row{result.rows.length === 1 ? '' : 's'}
           {result.truncated && ' (additional rows omitted)'}
         </span>
       </div>
       <div className="sparql-table-frame">
-        <table className="sparql-table">
+        <table className="sparql-table" aria-labelledby="sparql-results-heading">
           <thead>
             <tr>{headers.map((header) => <th key={header} scope="col">{header}</th>)}</tr>
           </thead>

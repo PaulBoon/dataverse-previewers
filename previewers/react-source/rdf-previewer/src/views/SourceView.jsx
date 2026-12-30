@@ -152,7 +152,7 @@ export default function SourceView({ worker, lineCount, errors, format }) {
 
       {error && <p className="diagnostics" role="alert">{error}</p>}
       <div className="preview-controls">
-        <form className="source-find preview-pagination" onSubmit={(event) => {
+        <form className="source-find preview-pagination" role="search" aria-label="RDF source" onSubmit={(event) => {
           event.preventDefault();
           if (query) setFindRequest({ query, index: 0 });
         }}>
@@ -177,6 +177,7 @@ export default function SourceView({ worker, lineCount, errors, format }) {
               found.count > 1 ? `${(found.index + 1).toLocaleString()} of ${found.count.toLocaleString()} matches`
                 : found.count === 1 ? 'Match found' : 'No matches'
             )}
+            {match && <span className="visually-hidden"> on line {match.line.toLocaleString()}, column {(match.start + 1).toLocaleString()}.</span>}
           </span>
         </form>
         {findError && <p className="diagnostics" role="alert">{findError}</p>}
@@ -191,7 +192,7 @@ export default function SourceView({ worker, lineCount, errors, format }) {
           <PreviewPagination label="Source" result={result} onPage={(page) => setRequest({ page })} />
         )}
       </div>
-      <div className="code-frame" aria-label="RDF source code" aria-busy={busy}>
+      <div className="code-frame" role="region" aria-label="RDF source code" aria-busy={busy} tabIndex={0}>
         {busy && <SourceLineSkeleton />}
         {visibleResult && <SourcePageLines result={visibleResult} format={format} errorsByLine={errorsByLine} />}
       </div>
@@ -201,7 +202,7 @@ export default function SourceView({ worker, lineCount, errors, format }) {
 
 const SourcePageLines = memo(function SourcePageLines({ result, format, errorsByLine }) {
   return (
-    <ol className="source-code" start={result.start + 1}>
+    <ol className="source-code" role="list" aria-label="Source lines" start={result.start + 1}>
       {result.lines.map((line, index) => {
         const lineNumber = result.start + index + 1;
         const lineErrors = errorsByLine.get(lineNumber) ?? [];
@@ -213,10 +214,13 @@ const SourcePageLines = memo(function SourcePageLines({ result, format, errorsBy
             className={lineErrors.length ? 'source-line has-error' : 'source-line'}
             title={lineErrors.join('\n') || undefined}
           >
-            <span className="line-marker" aria-label={lineErrors.length ? 'Parse error' : undefined}>
+            <span className="line-marker" aria-hidden="true">
               {lineErrors.length ? '!' : ''}
             </span>
-            <span className="line-number" aria-hidden="true">{lineNumber}</span>
+            <span className="line-number">
+              <span className="visually-hidden">Line </span>{lineNumber}<span className="visually-hidden">. </span>
+            </span>
+            {lineErrors.length > 0 && <span className="visually-hidden">Parse error: {lineErrors.join('. ')}. </span>}
             <code dangerouslySetInnerHTML={{ __html: highlight(line, format) }} />
           </li>
         );

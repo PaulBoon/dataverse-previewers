@@ -45,7 +45,7 @@ export default function ResourceView({ worker, prefixes }) {
   const changePage = (page) => setRequest({ page, filter: request.filter });
 
   return (
-    <div className="resource-view" aria-busy={loading}>
+    <div className="resource-view">
       <div className="view-toolbar">
         <h2>Resources</h2>
         <label className="filter-control">
@@ -59,19 +59,18 @@ export default function ResourceView({ worker, prefixes }) {
         </label>
       </div>
       {error && <p className="diagnostics" role="alert">{error}</p>}
-      {loading && !result && <p className="view-help" role="status">Loading resources…</p>}
+      <p className="view-help" role="status">
+        {loading ? 'Loading resources…' : result && (
+          <>
+            {result.matches.toLocaleString()} of {result.total.toLocaleString()} resources
+            {result.statementCount > 0 && (
+              ` · Statements ${(result.start + 1).toLocaleString()}–${result.end.toLocaleString()} of ${result.statementCount.toLocaleString()}`
+            )}
+          </>
+        )}
+      </p>
       {result && (
         <>
-          <p className="view-help" role="status">
-            {loading ? 'Loading resources…' : (
-              <>
-                {result.matches.toLocaleString()} of {result.total.toLocaleString()} resources
-                {result.statementCount > 0 && (
-                  ` · Statements ${(result.start + 1).toLocaleString()}–${result.end.toLocaleString()} of ${result.statementCount.toLocaleString()}`
-                )}
-              </>
-            )}
-          </p>
           <PreviewPagination label="Resources" result={result} onPage={changePage} />
           <div className="resource-list">
             {groups.map((group) => (
@@ -86,9 +85,10 @@ export default function ResourceView({ worker, prefixes }) {
 }
 
 function ResourceCard({ group, prefixes, subjectIds, jump }) {
+  const id = anchorId(group.id);
   return (
-    <article className="resource-card" id={anchorId(group.id)} tabIndex={-1}>
-      <h3 title={group.term.value}>
+    <article className="resource-card" id={id} aria-labelledby={`${id}-heading`} tabIndex={-1}>
+      <h3 id={`${id}-heading`} title={group.term.value}>
         {termLabel(group.term, prefixes)}
         {(group.start > 0 || group.end < group.total) && (
           <small className="resource-statement-range">

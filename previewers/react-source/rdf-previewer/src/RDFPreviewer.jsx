@@ -30,6 +30,7 @@ export default function RDFPreviewer() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
+  const [focusedTab, setFocusedTab] = useState(null);
   const [overview, setOverview] = useState(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [overviewError, setOverviewError] = useState('');
@@ -151,6 +152,25 @@ export default function RDFPreviewer() {
     }
   }
 
+  function isTabDisabled(id) {
+    return loading && (id === 'graph' || id === 'sparql');
+  }
+
+  function moveTabFocus(event, id) {
+    const enabled = tabs.filter((tab) => !isTabDisabled(tab.id));
+    const index = enabled.findIndex((tab) => tab.id === id);
+    let next;
+    switch (event.key) {
+      case 'ArrowLeft': next = (index - 1 + enabled.length) % enabled.length; break;
+      case 'ArrowRight': next = (index + 1) % enabled.length; break;
+      case 'Home': next = 0; break;
+      case 'End': next = enabled.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    document.getElementById(`rdf-tab-${enabled[next].id}`).focus();
+  }
+
   return (
     <main className="rdf-app">
       <header className="app-header">
@@ -166,7 +186,7 @@ export default function RDFPreviewer() {
           </h1>
         </div>
         {parsed && (
-          <div className="summary" aria-label="RDF file summary">
+          <div className="summary" role="group" aria-label="RDF file summary">
             <span><strong>{parsed.totalQuads.toLocaleString()}</strong> quads loaded</span>
             <span className={parsed.errors.length ? 'summary-error' : ''}>
               <strong>{parsed.errors.length}</strong> parse errors
@@ -176,7 +196,7 @@ export default function RDFPreviewer() {
       </header>
 
       {loading && (
-        <div className="loading-status" role="status">
+        <div className="loading-status">
           <span className="spinner" aria-hidden="true" />
           <span>
             Loading RDF file… {progress.quads.toLocaleString()} / {MAX_QUADS.toLocaleString()} quads
@@ -184,10 +204,14 @@ export default function RDFPreviewer() {
           </span>
         </div>
       )}
+      <p className="visually-hidden" role="status">
+        {loading ? 'Loading and parsing the RDF file. Resources and Source will be available when ready.'
+          : parsed && `${parsed.totalQuads.toLocaleString()} quads loaded.${parsed.truncated ? ' The Store limit was reached.' : ''}${parsed.errors.length ? ' Parse errors are available in Source.' : ''}`}
+      </p>
       {!loading && error && <Status title="Could not load RDF" message={error} isError />}
       {!error && (loading || parsed) && (
         <>
-          {parsed && <p className="preview-status" role="status">
+          {parsed && <p className="preview-status">
             {parsed.truncated && `Parsing stopped at the ${MAX_QUADS.toLocaleString()}-quad Store limit. `}
             {parsed.totalQuads.toLocaleString()} quads loaded.
             {parsed.totalQuads > parsed.quads.length && (
@@ -195,80 +219,101 @@ export default function RDFPreviewer() {
             )}
             {parsed.errors.length > 0 && (
               <> Parsing stopped because of an RDF syntax error.{' '}
-                <button type="button" className="overview-diagnostics-link" onClick={() => setActiveTab('source')}>
+                <button type="button" className="overview-diagnostics-link" onClick={() => {
+                  setActiveTab('source');
+                  document.getElementById('rdf-tab-source').focus();
+                }}>
                   View parse errors
                 </button>
               </>
             )}
           </p>}
-          <nav className="tabs" aria-label="RDF preview views">
+          <div className="tabs" role="tablist" aria-label="RDF preview views" onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setFocusedTab(null);
+          }}>
             {tabs.map((tab) => (
               <button
                 type="button"
                 key={tab.id}
+                id={`rdf-tab-${tab.id}`}
+                role="tab"
                 className={activeTab === tab.id ? 'active' : ''}
-                aria-pressed={activeTab === tab.id}
-                disabled={loading && (tab.id === 'graph' || tab.id === 'sparql')}
+                aria-selected={activeTab === tab.id}
+                aria-controls={`rdf-panel-${tab.id}`}
+                tabIndex={(focusedTab ?? activeTab) === tab.id ? 0 : -1}
+                disabled={isTabDisabled(tab.id)}
+                onFocus={() => setFocusedTab(tab.id)}
+                onKeyDown={(event) => moveTabFocus(event, tab.id)}
                 onClick={() => setActiveTab(tab.id)}
               >
                 {tab.label}
               </button>
             ))}
-          </nav>
-          {activeTab === 'resources' && (
-            <PreviewPanel loading={loading} Skeleton={ResourceSkeleton}>
-              {parsed && <ResourceView worker={workerRef.current} prefixes={parsed.prefixes} />}
-            </PreviewPanel>
-          )}
-          {activeTab === 'source' && (
-            <PreviewPanel loading={loading} Skeleton={SourceSkeleton}>
-              {parsed && (
-                <SourceView
-                  worker={workerRef.current}
-                  lineCount={parsed.sourceLineCount}
-                  errors={parsed.errors}
-                  format={parsed.format}
-                />
-              )}
-            </PreviewPanel>
-          )}
-          {parsed && activeTab !== 'resources' && activeTab !== 'source' && <section className="view-panel">
-            <Suspense fallback={<ViewLoading label={activeTab} />}>
-              {activeTab === 'overview' && (
-                <OverviewView
-                  data={overview}
-                  prefixes={parsed.prefixes}
-                  loading={overviewLoading}
-                  error={overviewError}
-                  onRequest={requestOverview}
-                />
-              )}
-              {activeTab === 'graph' && (
-                <GraphView
-                  quads={parsed.quads}
-                  prefixes={parsed.prefixes}
-                  fullModel={fullGraph?.quadLimit === graphQuadLimit ? fullGraph.model : null}
-                  quadLimit={graphQuadLimit}
-                  fullGraphLoading={fullGraphLoading}
-                  fullGraphError={fullGraphError}
-                  onRequestFullGraph={requestFullGraph}
-                />
-              )}
-              {activeTab === 'sparql' && (
-                <SparqlView
-                  prefixes={parsed.prefixes}
-                  result={sparqlResult}
-                  loading={sparqlLoading}
-                  error={sparqlError}
-                  onRun={runSparql}
-                />
-              )}
-            </Suspense>
-          </section>}
+          </div>
+          {tabs.map(({ id }) => (
+            <section role="tabpanel" key={id} id={`rdf-panel-${id}`} aria-labelledby={`rdf-tab-${id}`}
+              hidden={activeTab !== id} tabIndex={0} className="view-panel">
+              {activeTab === id && renderView(id)}
+            </section>
+          ))}
         </>
       )}
     </main>
   );
+
+  function renderView(id) {
+    if (id === 'resources') return (
+      <PreviewPanel loading={loading} Skeleton={ResourceSkeleton}>
+        {parsed && <ResourceView worker={workerRef.current} prefixes={parsed.prefixes} />}
+      </PreviewPanel>
+    );
+    if (id === 'source') return (
+      <PreviewPanel loading={loading} Skeleton={SourceSkeleton}>
+        {parsed && (
+          <SourceView
+            worker={workerRef.current}
+            lineCount={parsed.sourceLineCount}
+            errors={parsed.errors}
+            format={parsed.format}
+          />
+        )}
+      </PreviewPanel>
+    );
+    if (!parsed) return null;
+    return (
+      <Suspense fallback={<ViewLoading label={id} />}>
+        {id === 'overview' && (
+          <OverviewView
+            data={overview}
+            prefixes={parsed.prefixes}
+            loading={overviewLoading}
+            error={overviewError}
+            onRequest={requestOverview}
+          />
+        )}
+        {id === 'graph' && (
+          <GraphView
+            quads={parsed.quads}
+            prefixes={parsed.prefixes}
+            fullModel={fullGraph?.quadLimit === graphQuadLimit ? fullGraph.model : null}
+            quadLimit={graphQuadLimit}
+            fullGraphLoading={fullGraphLoading}
+            fullGraphError={fullGraphError}
+            onRequestFullGraph={requestFullGraph}
+          />
+        )}
+        {id === 'sparql' && (
+          <SparqlView
+            prefixes={parsed.prefixes}
+            result={sparqlResult}
+            loading={sparqlLoading}
+            error={sparqlError}
+            onRun={runSparql}
+          />
+        )}
+      </Suspense>
+    );
+  }
 }
 
 function PreviewPanel({ loading, Skeleton, children }) {
@@ -281,9 +326,10 @@ function PreviewPanel({ loading, Skeleton, children }) {
 
   const busy = loading || !ready;
   return (
-    <section className="view-panel" aria-busy={busy}>
+    <>
+      {busy && <span className="visually-hidden" role="status">Preparing preview…</span>}
       {busy ? <Skeleton /> : children}
-    </section>
+    </>
   );
 }
 

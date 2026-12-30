@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 let nextRequestId = 0;
 
@@ -39,6 +39,12 @@ export function focusPreviewTarget(id) {
 
 export default function PreviewPagination({ label, result, onPage }) {
   const { page, pageCount } = result;
+  const pageInput = useRef(null);
+  const pageCountId = useId();
+  useEffect(() => {
+    if (pageInput.current) pageInput.current.value = String(page);
+  }, [page]);
+
   if (pageCount <= 1) return null;
 
   function navigate(event, next) {
@@ -55,24 +61,25 @@ export default function PreviewPagination({ label, result, onPage }) {
 
   return (
     <nav className="preview-pagination" aria-label={`${label} pagination`}>
-      <button type="button" disabled={page === 1} onClick={(event) => navigate(event, 1)}>
+      <button type="button" aria-label="First page" disabled={page === 1} onClick={(event) => navigate(event, 1)}>
         <span aria-hidden="true">&laquo;</span> First
       </button>
-      <button type="button" disabled={page === 1} onClick={(event) => navigate(event, page - 1)}>
+      <button type="button" aria-label="Previous page" disabled={page === 1} onClick={(event) => navigate(event, page - 1)}>
         <span aria-hidden="true">&lsaquo;</span> Previous
       </button>
       <form onSubmit={submit}>
         <label>
           Page{' '}
-          <input type="number" name="page" min={1} max={pageCount} required key={page} defaultValue={page} />
+          <input type="number" name="page" min={1} max={pageCount} required ref={pageInput} defaultValue={page}
+            aria-describedby={pageCountId} />
         </label>
-        <span>of {pageCount.toLocaleString()}</span>
-        <button type="submit">Go <span aria-hidden="true">&rarr;</span></button>
+        <span id={pageCountId}>of {pageCount.toLocaleString()}</span>
+        <button type="submit" aria-label="Go to page">Go <span aria-hidden="true">&rarr;</span></button>
       </form>
-      <button type="button" disabled={page === pageCount} onClick={(event) => navigate(event, page + 1)}>
+      <button type="button" aria-label="Next page" disabled={page === pageCount} onClick={(event) => navigate(event, page + 1)}>
         Next <span aria-hidden="true">&rsaquo;</span>
       </button>
-      <button type="button" disabled={page === pageCount} onClick={(event) => navigate(event, pageCount)}>
+      <button type="button" aria-label="Last page" disabled={page === pageCount} onClick={(event) => navigate(event, pageCount)}>
         Last <span aria-hidden="true">&raquo;</span>
       </button>
     </nav>

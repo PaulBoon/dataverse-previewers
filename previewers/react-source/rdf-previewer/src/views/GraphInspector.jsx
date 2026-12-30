@@ -7,12 +7,12 @@ const RELATIONSHIPS_PER_PAGE = 25;
 const TERM_KINDS = { NamedNode: 'IRI', BlankNode: 'Blank node', Literal: 'Literal', Variable: 'Variable' };
 
 export default function GraphInspector({
-  graph, index, node, edge, layingOut, onJumpTo, onInspectEdge, onExpand, onCenter, onClear,
+  graph, index, node, edge, layingOut, headingRef, onJumpTo, onInspectEdge, onExpand, onCenter, onClear,
 }) {
   return (
-    <aside className="graph-inspector" aria-label="Inspector">
+    <aside className="graph-inspector" aria-labelledby="graph-inspector-heading">
       <header>
-        <h3>Inspector</h3>
+        <h3 id="graph-inspector-heading" ref={headingRef} tabIndex={-1}>Inspector</h3>
         {(node || edge) && (
           <button type="button" className="graph-button" onClick={onClear}>Clear selection</button>
         )}

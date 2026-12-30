@@ -18,7 +18,7 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
       {error && <p className="diagnostics" role="alert">{error}</p>}
       {summary && (
         <div className="overview-content" aria-busy={loading}>
-          <div className="summary" aria-label="Unique RDF terms">
+          <div className="summary" role="group" aria-label="Unique RDF terms">
             <span><strong>{summary.subjects.toLocaleString()}</strong> unique subjects</span>
             <span><strong>{summary.predicates.toLocaleString()}</strong> unique predicates</span>
             <span><strong>{summary.objects.toLocaleString()}</strong> unique objects</span>

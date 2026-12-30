@@ -114,6 +114,8 @@ export default function GraphView({
 
 function GraphExplorer({ graph, layout, index, onReset }) {
   const containerRef = useRef(null);
+  const searchRef = useRef(null);
+  const inspectorHeadingRef = useRef(null);
   const rendererRef = useRef(null);
   const layingOutRef = useRef(false);
   const [error, setError] = useState('');
@@ -179,6 +181,7 @@ function GraphExplorer({ graph, layout, index, onReset }) {
     setVersion((value) => value + 1);
     setNotice(revealed ? `Revealed ${index.nodes.get(node).label}, which was not shown before.` : '');
     centerOn(node);
+    inspectorHeadingRef.current?.focus();
   }, [graph, index, centerOn, selectItem]);
 
   const expandRef = useRef(expand);
@@ -390,6 +393,7 @@ function GraphExplorer({ graph, layout, index, onReset }) {
         <form
           className="graph-search"
           role="search"
+          aria-label="Graph nodes"
           onSubmit={(event) => {
             event.preventDefault();
             if (results[0]) jumpTo(results[0].id);
@@ -398,13 +402,18 @@ function GraphExplorer({ graph, layout, index, onReset }) {
           <label className="filter-control">
             <span>Search and jump</span>
             <input
+              ref={searchRef}
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Find any node in the loaded graph"
-              aria-controls="graph-search-results"
+              aria-controls={query.trim() ? 'graph-search-results' : undefined}
+              aria-describedby="graph-access-help"
             />
           </label>
+          <span className="visually-hidden" role="status">
+            {query.trim() && (results.length ? `${results.length.toLocaleString()} matching nodes shown.` : 'No matching nodes.')}
+          </span>
           {query.trim() && (
             <ul id="graph-search-results" className="graph-search-results">
               {results.length ? results.map((node) => (
@@ -428,6 +437,9 @@ function GraphExplorer({ graph, layout, index, onReset }) {
         {' '}Click a node or edge to inspect it. Double-click a node to expand, scroll to zoom and drag to pan.
         {layingOut && ' Computing force-directed layout…'}
         {notice && ` ${notice}`}
+      </p>
+      <p className="visually-hidden" id="graph-access-help">
+        Search for a node and choose a result to inspect its RDF details and follow its relationships without using the graph canvas.
       </p>
       <ul className="graph-legend" aria-label="Node types">
         {index.legend.map((entry) => (
@@ -456,21 +468,26 @@ function GraphExplorer({ graph, layout, index, onReset }) {
           role="img"
           tabIndex={0}
           aria-label={`RDF graph with ${graph.order} nodes and ${graph.size} edges`}
+          aria-describedby="graph-access-help"
           aria-busy={layingOut}
         />
         <GraphInspector
+          headingRef={inspectorHeadingRef}
           graph={graph}
           index={index}
           node={nodeId ? index.nodes.get(nodeId) : null}
           edge={edgeId}
           layingOut={layingOut}
           onJumpTo={jumpTo}
-          onInspectEdge={(edge) => selectItem('edge', edge)}
+          onInspectEdge={(edge) => {
+            selectItem('edge', edge);
+            inspectorHeadingRef.current?.focus();
+          }}
           onExpand={expand}
           onCenter={centerOn}
           onClear={() => {
             clearSelection();
-            containerRef.current.focus({ preventScroll: true });
+            searchRef.current?.focus();
           }}
         />
       </div>

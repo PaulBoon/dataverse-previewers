@@ -98,6 +98,19 @@ response URL as their base. JSON-LD remote contexts are disabled: inline context
 work, but a context URL produces a clear parse diagnostic instead of triggering
 an additional network request.
 
+## Keyboard and screen reader navigation
+
+Tab to the view tabs, then use **Left** and **Right** (or **Home** and **End**) to
+move between them. Press **Enter** or **Space** to open the focused tab, then
+press **Tab** to enter its panel. Source includes line numbers in the reading
+order and announces search match positions. Pagination controls announce their
+purpose and page ranges. SPARQL announces a result summary without reading the
+entire result table.
+
+To explore relationships without using the graph canvas, use **Search and jump**
+and select a result. Focus moves to the Inspector, where you can read the node
+details and follow its relationships.
+
 ## Large files
 
 The response is decoded and parsed incrementally in an inline Web Worker, keeping
