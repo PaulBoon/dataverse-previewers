@@ -24,6 +24,18 @@ function sourceMiB() {
   return encoder.encode(`#${'\u00e9'.repeat(511)}\n`.repeat(1024));
 }
 
+test('enforces configured download and Store limits independently', async () => {
+  const result = await loadRdfStream(textStream(
+    '<urn:a> <urn:p> <urn:o> .\n<urn:b> <urn:p> <urn:o> .\n',
+    '# trailing source\n'.repeat(60_000),
+  ), { limits: { maxDownloadMiB: 1, maxQuads: 1 } });
+
+  assert.equal(result.bytes, 1024 * 1024);
+  assert.equal(result.totalQuads, 1);
+  assert.equal(result.truncated, true);
+  assert.equal(result.downloadTruncated, true);
+});
+
 function oversizedStream(prefix, tail, bytesOverLimit = 1) {
   const bytes = new Uint8Array(PREVIEW_BYTES + bytesOverLimit).fill(0x20);
   const ending = encoder.encode(tail);

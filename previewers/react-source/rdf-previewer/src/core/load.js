@@ -1,17 +1,18 @@
 import { DataFactory, Parser, Store } from 'n3';
 
+import { DEFAULT_LIMITS } from './limits.js';
 import { commonPrefixes, detectRdfFormat, diagnosticFromError } from './parse.js';
 
-export const MAX_QUADS = 200_000;
+export const MAX_QUADS = DEFAULT_LIMITS.maxQuads;
 export const MAX_VISIBLE_QUADS = 10_000;
-export const MAX_DOWNLOAD_MIB = 25;
-const MAX_DOWNLOAD_BYTES = MAX_DOWNLOAD_MIB * 1024 * 1024;
 const CHUNK_CHARS = 8_192;
 
 export async function loadRdfStream(
   stream,
-  { contentType = '', baseIRI = '', onProgress = () => {} } = {},
+  { contentType = '', baseIRI = '', onProgress = () => {}, limits = DEFAULT_LIMITS } = {},
 ) {
+  const { maxDownloadMiB, maxQuads } = limits;
+  const maxBytes = maxDownloadMiB * 1024 * 1024;
   const store = new Store();
   const quads = [];
   const subjectOrder = new Set();
@@ -35,7 +36,7 @@ export async function loadRdfStream(
     subjectOrder.add(normalized.subject.id);
     totalQuads++;
     if (quads.length < MAX_VISIBLE_QUADS) quads.push(normalized.toJSON());
-    if (totalQuads === MAX_QUADS) truncated = true;
+    if (totalQuads === maxQuads) truncated = true;
   }
 
   function onPrefix(prefix, term) {
@@ -67,7 +68,7 @@ export async function loadRdfStream(
     while (true) {
       const { value, done } = await reader.read();
       let chunk = value;
-      const remaining = MAX_DOWNLOAD_BYTES - bytes;
+      const remaining = maxBytes - bytes;
       if (!done && value.byteLength > remaining) {
         await reader.cancel();
         downloadTruncated = true;
@@ -94,7 +95,7 @@ export async function loadRdfStream(
   }
   format ??= detectRdfFormat(contentType);
   if (downloadTruncated && format === 'JSON-LD') {
-    throw new Error(`This JSON-LD file exceeds the ${MAX_DOWNLOAD_MIB} MiB preview download limit and cannot be previewed partially. Download the original file from Dataverse to view it.`);
+    throw new Error(`This JSON-LD file exceeds the ${maxDownloadMiB} MiB preview download limit and cannot be previewed partially. Download the original file from Dataverse to view it.`);
   }
   onProgress({ quads: totalQuads, bytes });
 

@@ -1,4 +1,4 @@
-import { validateSearchText } from './limits.js';
+import { DEFAULT_LIMITS, validateSearchText } from './limits.js';
 import { groupBySubject, termLabel } from './model.js';
 
 const SOURCE_PAGE_SIZE = 10_000;
@@ -20,14 +20,14 @@ export function sourcePage(lines, page, line) {
   return { ...bounds, lines: lines.slice(bounds.start, bounds.end), lineCount: lines.length };
 }
 
-export function createSourceFinder(lines) {
+export function createSourceFinder(lines, maxLength = DEFAULT_LIMITS.maxSearchLength) {
   let lastQuery;
   let pattern;
   let count;
   let hitsByLine;
 
   return (query, index) => {
-    validateSearchText(query);
+    validateSearchText(query, maxLength);
     if (!query.length || !Number.isSafeInteger(index) || index < 0) {
       throw new Error('Invalid Source search.');
     }
@@ -75,7 +75,7 @@ function indexGroups(groups) {
   return { groups, positions, count };
 }
 
-export function createResourcePager(store, prefixes, subjectOrder) {
+export function createResourcePager(store, prefixes, subjectOrder, maxLength = DEFAULT_LIMITS.maxSearchLength) {
   const groups = groupBySubject(store);
   const bySubject = new Map(groups.map((group) => [group.term.id, group]));
   const all = indexGroups([...subjectOrder].map((id) => bySubject.get(id)));
@@ -83,7 +83,7 @@ export function createResourcePager(store, prefixes, subjectOrder) {
   let matching = all;
 
   return (page, filter, target) => {
-    validateSearchText(filter);
+    validateSearchText(filter, maxLength);
     const needle = filter.trim().toLowerCase();
     if (needle !== lastFilter) {
       const matches = (term) => termLabel(term, prefixes).toLowerCase().includes(needle)

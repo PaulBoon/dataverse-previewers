@@ -1,4 +1,5 @@
 import { fetchDataverseResponse } from './dataverse.js';
+import { DEFAULT_LIMITS } from './limits.js';
 import { loadRdfStream, MAX_QUADS, MAX_VISIBLE_QUADS } from './load.js';
 import { buildGraph } from './model.js';
 import { queryOverview, summarizeOverview } from './overview.js';
@@ -14,6 +15,7 @@ let findSource;
 let resourcePage;
 let prefixes;
 let subjectOrder;
+let limits = DEFAULT_LIMITS;
 
 self.onmessage = async ({ data }) => {
   if (data.type === 'source-find') {
@@ -37,7 +39,7 @@ self.onmessage = async ({ data }) => {
       if (!Number.isSafeInteger(page) || page < 1) throw new Error('Invalid page number.');
       const result = type === 'source-page'
         ? sourcePage(sourceLines, page, target)
-        : (resourcePage ??= createResourcePager(store, prefixes, subjectOrder))(page, filter, target);
+        : (resourcePage ??= createResourcePager(store, prefixes, subjectOrder, limits.maxSearchLength))(page, filter, target);
       self.postMessage({ type, requestId, result });
     } catch (reason) {
       self.postMessage({
@@ -51,7 +53,7 @@ self.onmessage = async ({ data }) => {
   if (data.type === 'sparql') {
     try {
       if (!store) throw new Error('The RDF Store is not ready.');
-      const { result, error } = await runSparql(store, data.query);
+      const { result, error } = await runSparql(store, data.query, limits);
       if (error !== undefined) throw new Error(error);
       self.postMessage({ type: 'sparql', requestId: data.requestId, result });
     } catch (reason) {
@@ -100,6 +102,7 @@ self.onmessage = async ({ data }) => {
     return;
   }
   try {
+    limits = data.limits ?? DEFAULT_LIMITS;
     const { response, contentType, baseIRI, size } = await fetchDataverseResponse(data.search);
     self.postMessage({ type: 'metadata', contentType, size });
     const {
@@ -107,11 +110,12 @@ self.onmessage = async ({ data }) => {
     } = await loadRdfStream(response.body, {
       contentType,
       baseIRI,
+      limits,
       onProgress: (progress) => self.postMessage({ type: 'progress', ...progress }),
     });
     store = loadedStore;
     sourceLines = loadedLines;
-    findSource = createSourceFinder(sourceLines);
+    findSource = createSourceFinder(sourceLines, limits.maxSearchLength);
     prefixes = result.prefixes;
     subjectOrder = loadedOrder;
     resourcePage = undefined;

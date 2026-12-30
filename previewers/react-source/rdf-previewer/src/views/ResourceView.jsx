@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DataFactory } from 'n3';
 
-import { MAX_SEARCH_LENGTH } from '../core/limits';
 import { safeExternalUrl, termLabel } from '../core/model';
 import PreviewPagination, { focusPreviewTarget, usePreviewPage } from './PreviewPagination';
 
@@ -28,7 +27,7 @@ export function ResourceSkeleton() {
  * @description Combines statements about a subject into a single card. 
  * Shows subject cards with links to local subjects and external resources.
  */
-export default function ResourceView({ worker, prefixes }) {
+export default function ResourceView({ worker, prefixes, maxSearchLength }) {
   const [request, setRequest] = useState({ page: 1, filter: '' });
   const { result, error, loading } = usePreviewPage(worker, 'resource-page', request);
   const subjectIds = useMemo(() => new Set(result?.localIds), [result]);
@@ -53,7 +52,7 @@ export default function ResourceView({ worker, prefixes }) {
           <span>Filter</span>
           <input
             type="search"
-            maxLength={MAX_SEARCH_LENGTH}
+            maxLength={maxSearchLength}
             value={request.filter}
             onChange={(event) => setRequest({ page: 1, filter: event.target.value })}
             placeholder="Subject, predicate, or value"

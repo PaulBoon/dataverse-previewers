@@ -3,16 +3,15 @@ import Prism from 'prismjs';
 import 'prismjs/components/prism-turtle';
 import 'prismjs/components/prism-sparql';
 
-import { MAX_SPARQL_QUERY_LENGTH, SPARQL_TIMEOUT_SECONDS } from '../core/limits';
-
 const DEFAULT_QUERY = `SELECT ?subject ?predicate ?object
 WHERE {
   ?subject ?predicate ?object .
 }
 LIMIT 100`;
 
-export default function SparqlView({ prefixes, result, loading, error, onRun }) {
-  const [query, setQuery] = useState(DEFAULT_QUERY);
+export default function SparqlView({ prefixes, result, loading, error, onRun, limits }) {
+  const { maxSparqlQueryLength, sparqlTimeoutSeconds } = limits;
+  const [query, setQuery] = useState(DEFAULT_QUERY.length <= maxSparqlQueryLength ? DEFAULT_QUERY : '');
   const highlightRef = useRef(null);
   const highlightedQuery = useMemo(() => (
     Prism.highlight(query.endsWith('\n') ? `${query}\n` : query, Prism.languages.sparql, 'sparql')
@@ -43,7 +42,7 @@ export default function SparqlView({ prefixes, result, loading, error, onRun }) 
             />
             <textarea
               value={query}
-              maxLength={MAX_SPARQL_QUERY_LENGTH}
+              maxLength={maxSparqlQueryLength}
               onChange={(event) => setQuery(event.target.value)}
               onScroll={({ currentTarget }) => {
                 highlightRef.current.scrollTop = currentTarget.scrollTop;
@@ -61,7 +60,7 @@ export default function SparqlView({ prefixes, result, loading, error, onRun }) 
           </button>
           <span id="sparql-help">
             SELECT, ASK, DESCRIBE, and CONSTRUCT are supported.
-            {' '}Queries are limited to {MAX_SPARQL_QUERY_LENGTH.toLocaleString()} characters and {SPARQL_TIMEOUT_SECONDS} seconds.
+            {' '}Queries are limited to {maxSparqlQueryLength.toLocaleString()} characters and {sparqlTimeoutSeconds} seconds.
             {' '}Results are limited to 1,000 rows.
           </span>
         </div>

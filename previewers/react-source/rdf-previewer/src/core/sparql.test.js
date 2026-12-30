@@ -58,16 +58,19 @@ test('terminates a timed-out SPARQL worker and allows another query on the same 
   });
   const query = 'ASK { ?s ?p ?o }';
 
-  const pending = run(store, query);
-  const timedOut = assert.rejects(pending, /timed out after 15 seconds/);
+  const limits = { maxSparqlQueryLength: 25, sparqlTimeoutSeconds: 2 };
+  await assert.rejects(run(store, query.padEnd(26), limits), /limited to 25 characters/);
+  const pending = run(store, query, limits);
+  const timedOut = assert.rejects(pending, /timed out after 2 seconds/);
   const [expire, delay] = timer.mock.calls[0].arguments;
-  assert.equal(delay, 15_000);
+  assert.equal(delay, 2_000);
   expire();
   await timedOut;
   assert.equal(workers[0].terminate.mock.callCount(), 1);
 
-  const retry = run(store, query);
+  const retry = run(store, query, limits);
   const [request] = workers[1].postMessage.mock.calls[0].arguments;
+  assert.equal(request.maxSparqlQueryLength, 25);
   assert.deepEqual(request.quads.map(({ object }) => object.value), ['one', 'two']);
   const result = { type: 'boolean', value: true };
   workers[1].onmessage({ data: { result } });

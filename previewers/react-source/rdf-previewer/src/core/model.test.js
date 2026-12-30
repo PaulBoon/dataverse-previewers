@@ -117,6 +117,8 @@ test('bounds Source Find and Resources filters without cutting a valid match sho
   assert.equal(page(1, text).statementCount, 1);
   assert.throws(() => find(`${text}x`, 0), /Search text is limited to/);
   assert.throws(() => page(1, `${text}x`), /Search text is limited to/);
+  assert.throws(() => createSourceFinder([text], 3)('xxxx', 0), /limited to 3 characters/);
+  assert.throws(() => createResourcePager(new Store(), {}, new Set(), 3)(1, 'xxxx'), /limited to 3 characters/);
 });
 
 test('ranks RDF facets and counts typed literals only within the selected class', () => {

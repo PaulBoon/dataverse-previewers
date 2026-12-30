@@ -4,7 +4,6 @@ import 'prismjs/components/prism-json';
 import 'prismjs/components/prism-markup';
 import 'prismjs/components/prism-turtle';
 
-import { MAX_SEARCH_LENGTH } from '../core/limits';
 import PreviewPagination, { afterPreviewPaint, focusPreviewTarget, usePreviewPage } from './PreviewPagination';
 
 export function SourceSkeleton() {
@@ -58,7 +57,7 @@ function sourceMatchRange(code, { start, length }) {
 /**
  * @description Syntax-highlighted Turtle/RDF with inline parse errors.
  */
-export default function SourceView({ worker, lineCount, errors, format }) {
+export default function SourceView({ worker, lineCount, errors, format, maxSearchLength }) {
   const [request, setRequest] = useState({ page: 1 });
   const [readyResult, setReadyResult] = useState(null);
   const [query, setQuery] = useState('');
@@ -159,7 +158,7 @@ export default function SourceView({ worker, lineCount, errors, format }) {
         }}>
           <label className="filter-control">
             Find in source
-            <input type="search" maxLength={MAX_SEARCH_LENGTH} value={query} onChange={(event) => {
+            <input type="search" maxLength={maxSearchLength} value={query} onChange={(event) => {
               setQuery(event.target.value);
               setFindRequest(null);
             }} />

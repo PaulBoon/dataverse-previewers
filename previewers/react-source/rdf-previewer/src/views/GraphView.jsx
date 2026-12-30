@@ -9,7 +9,6 @@ import {
   revealNode, searchNodes,
 } from '../core/graph';
 import LayoutWorker from '../core/layout.worker.js?worker&inline';
-import { MAX_SEARCH_LENGTH } from '../core/limits';
 import { MAX_QUADS, MAX_VISIBLE_QUADS } from '../core/load';
 import { buildGraph } from '../core/model';
 import GraphInspector from './GraphInspector';
@@ -25,6 +24,7 @@ const ACTIVE_EDGE = '#4d6b78';
  */
 export default function GraphView({
   quads, prefixes, fullModel, quadLimit, fullGraphLoading, fullGraphError, onRequestFullGraph,
+  maxSearchLength,
 }) {
   const [filter, setFilter] = useState('');
   const [layout, setLayout] = useState('circular');
@@ -76,7 +76,7 @@ export default function GraphView({
           <span>Filter nodes</span>
           <input
             type="search"
-            maxLength={MAX_SEARCH_LENGTH}
+            maxLength={maxSearchLength}
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             placeholder="IRI, literal, or blank node"
@@ -102,6 +102,7 @@ export default function GraphView({
           </p>
           {graph.order ? (
             <GraphExplorer
+              maxSearchLength={maxSearchLength}
               graph={graph}
               layout={layout}
               index={index}
@@ -114,7 +115,7 @@ export default function GraphView({
   );
 }
 
-function GraphExplorer({ graph, layout, index, onReset }) {
+function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
   const containerRef = useRef(null);
   const searchRef = useRef(null);
   const inspectorHeadingRef = useRef(null);
@@ -406,7 +407,7 @@ function GraphExplorer({ graph, layout, index, onReset }) {
             <input
               ref={searchRef}
               type="search"
-              maxLength={MAX_SEARCH_LENGTH}
+              maxLength={maxSearchLength}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Find any node in the loaded graph"

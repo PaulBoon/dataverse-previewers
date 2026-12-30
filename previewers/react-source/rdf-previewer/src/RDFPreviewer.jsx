@@ -2,7 +2,7 @@ import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useSta
 import { DataFactory } from 'n3';
 
 import RdfWorker from './core/rdf.worker.js?worker';
-import { MAX_DOWNLOAD_MIB, MAX_QUADS, MAX_VISIBLE_QUADS } from './core/load';
+import { MAX_VISIBLE_QUADS } from './core/load';
 import OverviewView from './views/OverviewView';
 import ResourceView, { ResourceSkeleton } from './views/ResourceView';
 import SourceView, { SourceSkeleton } from './views/SourceView';
@@ -22,7 +22,7 @@ const tabs = [
 /** 
  * @description RDF previewer component with tabs for Resources, Source, and Graph views.
  */
-export default function RDFPreviewer() {
+export default function RDFPreviewer({ limits }) {
   const [parsed, setParsed] = useState(null);
   const [progress, setProgress] = useState({ quads: 0, bytes: 0 });
   const [contentType, setContentType] = useState('');
@@ -92,7 +92,7 @@ export default function RDFPreviewer() {
       };
       worker.onerror = () => fail('The RDF background loader failed.');
       worker.onmessageerror = () => fail('Could not read the RDF background loader result.');
-      worker.postMessage({ search: window.location.search });
+      worker.postMessage({ search: window.location.search, limits });
     } catch (reason) {
       fail(reason instanceof Error ? reason.message : 'Unable to start the RDF background loader.');
     }
@@ -100,7 +100,7 @@ export default function RDFPreviewer() {
       worker?.terminate();
       workerRef.current = null;
     };
-  }, []);
+  }, [limits]);
 
   const requestOverview = useCallback((classId = null, propertyPath = [], allProperties = false, valueLimit) => {
     const requestId = ++overviewRequestIdRef.current;
@@ -172,7 +172,7 @@ export default function RDFPreviewer() {
   }
 
   const partialPreviewMessage = parsed?.downloadTruncated
-    ? ` Partial preview: Only the first ${MAX_DOWNLOAD_MIB} MiB were read. Download the original file from Dataverse to view the full file.`
+    ? ` Partial preview: Only the first ${limits.maxDownloadMiB} MiB were read. Download the original file from Dataverse to view the full file.`
     : '';
 
   return (
@@ -203,7 +203,7 @@ export default function RDFPreviewer() {
         <div className="loading-status">
           <span className="spinner" aria-hidden="true" />
           <span>
-            Loading RDF file… {progress.quads.toLocaleString()} / {MAX_QUADS.toLocaleString()} quads
+            Loading RDF file… {progress.quads.toLocaleString()} / {limits.maxQuads.toLocaleString()} quads
             {progress.bytes > 0 && ` · ${formatFileSize(progress.bytes)} received`}
           </span>
         </div>
@@ -216,7 +216,7 @@ export default function RDFPreviewer() {
       {!error && (loading || parsed) && (
         <>
           {parsed && <p className="preview-status">
-            {parsed.truncated && `Parsing stopped at the ${MAX_QUADS.toLocaleString()}-quad Store limit. `}
+            {parsed.truncated && `Parsing stopped at the ${limits.maxQuads.toLocaleString()}-quad Store limit. `}
             {parsed.totalQuads.toLocaleString()} quads loaded.
             {partialPreviewMessage}
             {parsed.totalQuads > parsed.quads.length && (
@@ -269,7 +269,7 @@ export default function RDFPreviewer() {
   function renderView(id) {
     if (id === 'resources') return (
       <PreviewPanel loading={loading} Skeleton={ResourceSkeleton}>
-        {parsed && <ResourceView worker={workerRef.current} prefixes={parsed.prefixes} />}
+        {parsed && <ResourceView worker={workerRef.current} prefixes={parsed.prefixes} maxSearchLength={limits.maxSearchLength} />}
       </PreviewPanel>
     );
     if (id === 'source') return (
@@ -280,6 +280,7 @@ export default function RDFPreviewer() {
             lineCount={parsed.sourceLineCount}
             errors={parsed.errors}
             format={parsed.format}
+            maxSearchLength={limits.maxSearchLength}
           />
         )}
       </PreviewPanel>
@@ -305,6 +306,7 @@ export default function RDFPreviewer() {
             fullGraphLoading={fullGraphLoading}
             fullGraphError={fullGraphError}
             onRequestFullGraph={requestFullGraph}
+            maxSearchLength={limits.maxSearchLength}
           />
         )}
         {id === 'sparql' && (
@@ -314,6 +316,7 @@ export default function RDFPreviewer() {
             loading={sparqlLoading}
             error={sparqlError}
             onRun={runSparql}
+            limits={limits}
           />
         )}
       </Suspense>
