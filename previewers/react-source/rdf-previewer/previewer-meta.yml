@@ -1,6 +1,6 @@
 name: RDF-Previewer
 checkdir: ./src
-checksum: null
+checksum: 81c3029ebee46bbe9f33e23c82dd819889cc9d0d99cfd302227f51af8addf781
 build:
 - npm install
 - npm run build
