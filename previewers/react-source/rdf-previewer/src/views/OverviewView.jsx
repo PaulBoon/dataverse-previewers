@@ -1,7 +1,8 @@
 import { shortenIri, termLabel } from '../core/model';
 import { FACET_LIMIT } from '../core/overview';
+import { formatNumber, t } from '../core/i18n';
+import Message from './Message';
 
-const resourceKindLabels = { NamedNode: 'IRI', BlankNode: 'Blank node', Quad: 'Quoted triple' };
 
 export default function OverviewView({ data, prefixes, loading, error, onRequest }) {
   const { summary, facets } = data ?? {};
@@ -13,31 +14,33 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
 
   return (
     <div>
-      <div className="view-toolbar"><h2>Overview</h2></div>
-      {loading && <p className="view-help" role="status">Calculating RDF facets…</p>}
+      <div className="view-toolbar"><h2>{t('tab.overview')}</h2></div>
+      {loading && <p className="view-help" role="status">{t('overview.calculating')}</p>}
       {error && <p className="diagnostics" role="alert">{error}</p>}
       {summary && (
         <div className="overview-content" aria-busy={loading}>
-          <div className="summary" role="group" aria-label="Unique RDF terms">
-            <span><strong>{summary.subjects.toLocaleString()}</strong> unique subjects</span>
-            <span><strong>{summary.predicates.toLocaleString()}</strong> unique predicates</span>
-            <span><strong>{summary.objects.toLocaleString()}</strong> unique objects</span>
+          <div className="summary" role="group" aria-label={t('overview.uniqueTerms')}>
+            {['subjects', 'predicates', 'objects'].map((kind) => (
+              <span key={kind}>
+                <Message id={`overview.${kind}`} params={[summary[kind], <strong>{formatNumber(summary[kind])}</strong>]} />
+              </span>
+            ))}
           </div>
-          <p>Counts cover all loaded quads. Classes are ranked by distinct subjects; properties and literal values by quad count.</p>
+          <p>{t('overview.countsNote')}</p>
           <div className="overview-facets">
             <Facet
-              title="Top 10 classes"
+              title={t('overview.topClasses', FACET_LIMIT)}
               entries={summary.classes}
-              empty="No RDF classes found."
+              empty={t('overview.noClasses')}
               selected={facets.classId}
               onSelect={(id) => onRequest(id === facets.classId ? null : id)}
               onAction={facets.classId === null ? undefined : () => onRequest()}
-              actionLabel="All classes"
+              actionLabel={t('overview.allClasses')}
               prefixes={prefixes}
               loading={loading}
             />
             <Facet
-              title={facets.allProperties ? 'All properties' : 'Top 10 properties'}
+              title={facets.allProperties ? t('overview.allProperties') : t('overview.topProperties', FACET_LIMIT)}
               scope={(selectedClass || pathIds.length > 0) && (
                 <PropertyPath
                   selectedClass={selectedClass}
@@ -48,7 +51,7 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
                 />
               )}
               entries={facets.properties}
-              empty={pathIds.length ? 'No properties found on these linked resources.' : 'No properties found.'}
+              empty={pathIds.length ? t('overview.noLinkedProperties') : t('overview.noProperties')}
               selected={facets.propertyId}
               onSelect={(id) => onRequest(
                 facets.classId, id === facets.propertyId ? pathIds : [...pathIds, id], facets.allProperties,
@@ -56,16 +59,16 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
               onAction={facets.propertyCount > facets.properties.length ? () => onRequest(
                 facets.classId, selectionPath, true, facets.values.length || undefined,
               ) : undefined}
-              actionLabel="All properties"
+              actionLabel={t('overview.allProperties')}
               prefixes={prefixes}
               loading={loading}
             />
             <section className="overview-facet">
-              <h3>Literal values</h3>
+              <h3>{t('overview.literalValues')}</h3>
               {selectedProperty ? (
                 <>
                   <p title={selectedProperty.term.value}>
-                    {termLabel(selectedProperty.term, prefixes)}: showing {facets.values.length.toLocaleString()} of {facets.valueCount.toLocaleString()} distinct literal values
+                    {t('overview.valueCount', termLabel(selectedProperty.term, prefixes), facets.values.length, facets.valueCount)}
                   </p>
                   {facets.values.length ? (
                     <ol>
@@ -76,11 +79,11 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
                             {term.language && ` @${term.language}`}{' '}
                             <small title={term.datatype.value}>{termLabel(term.datatype, prefixes)}</small>
                           </span>
-                          <strong>{count.toLocaleString()}</strong>
+                          <strong>{formatNumber(count)}</strong>
                         </li>
                       ))}
                     </ol>
-                  ) : <p>No literal values in this selection.</p>}
+                  ) : <p>{t('overview.noValues')}</p>}
                   {moreValues > 0 && (
                     <button
                       type="button"
@@ -90,11 +93,11 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
                         facets.classId, selectionPath, facets.allProperties, facets.values.length + FACET_LIMIT,
                       )}
                     >
-                      Show {moreValues} more
+                      {t('overview.showMore', moreValues)}
                     </button>
                   )}
                 </>
-              ) : <p>Select a property to see its literal values or explore linked resources.</p>}
+              ) : <p>{t('overview.selectProperty')}</p>}
             </section>
           </div>
         </div>
@@ -106,10 +109,10 @@ export default function OverviewView({ data, prefixes, loading, error, onRequest
 function PropertyPath({ selectedClass, path, prefixes, loading, onNavigate }) {
   const terms = [selectedClass?.term, ...path.map(({ term }) => term)];
   return (
-    <nav className="overview-path" aria-label="Property path">
+    <nav className="overview-path" aria-label={t('overview.propertyPath')}>
       <ol>
         {terms.map((term, depth) => {
-          const label = term ? termLabel(term, prefixes) : 'All properties';
+          const label = term ? termLabel(term, prefixes) : t('overview.allProperties');
           return (
             <li key={depth}>
               {depth > 0 && <span aria-hidden="true"> / </span>}
@@ -144,12 +147,12 @@ function Facet({ title, scope, entries, empty, selected, onSelect, onAction, act
                     <small className="overview-property-types" title={datatypes.join(', ') || undefined}>
                       {[
                         ...datatypes.map((iri) => shortenIri(iri, prefixes)),
-                        ...resourceKinds.map((kind) => resourceKindLabels[kind] ?? kind),
+                        ...resourceKinds.map((kind) => t(`term.${kind}`)),
                       ].join(', ')}
                     </small>
                   )}
                 </span>
-                <strong>{count.toLocaleString()}</strong>
+                <strong>{formatNumber(count)}</strong>
               </button>
             </li>
           ))}

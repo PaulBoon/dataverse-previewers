@@ -6,10 +6,12 @@ import 'prismjs/components/prism-turtle';
 
 import PreviewPagination, { afterPreviewPaint, focusPreviewTarget, usePreviewPage } from './PreviewPagination';
 
+import { formatNumber, t } from '../core/i18n';
+
 export function SourceSkeleton() {
   return (
     <div className="source-view" aria-hidden="true">
-      <div className="view-toolbar"><h2>Source</h2></div>
+      <div className="view-toolbar"><h2>{t('tab.source')}</h2></div>
       <SourceLineSkeleton />
     </div>
   );
@@ -125,16 +127,16 @@ export default function SourceView({ worker, lineCount, errors, format, maxSearc
   return (
     <div className="source-view">
       <div className="view-toolbar">
-        <h2>Source</h2>
-        <span>{lineCount.toLocaleString()} lines</span>
+        <h2>{t('tab.source')}</h2>
+        <span>{t('source.lineCount', lineCount)}</span>
         {errors.length > 0 && (
-          <span className="error-badge">{errors.length} error{errors.length === 1 ? '' : 's'}</span>
+          <span className="error-badge">{t('source.errorCount', errors.length)}</span>
         )}
       </div>
 
       {errors.length > 0 && (
         <div className="diagnostics" role="alert">
-          <strong>RDF syntax needs attention</strong>
+          <strong>{t('source.diagnosticsTitle')}</strong>
           <ul>
             {errors.map((error, index) => (
               <li key={`${error.line}-${index}`}>
@@ -142,8 +144,8 @@ export default function SourceView({ worker, lineCount, errors, format, maxSearc
                   ? <a href={`#source-line-${error.line}`} onClick={(event) => {
                     event.preventDefault();
                     setRequest({ page: 1, target: error.line });
-                  }}>Line {error.line}</a>
-                  : <>Line {error.line} (outside source preview)</>}: {error.message}
+                  }}>{t('source.line', error.line)}</a>
+                  : t('source.lineOutside', error.line)}: {error.message}
               </li>
             ))}
           </ul>
@@ -152,47 +154,45 @@ export default function SourceView({ worker, lineCount, errors, format, maxSearc
 
       {error && <p className="diagnostics" role="alert">{error}</p>}
       <div className="preview-controls">
-        <form className="source-find preview-pagination" role="search" aria-label="RDF source" onSubmit={(event) => {
+        <form className="source-find preview-pagination" role="search" aria-label={t('source.searchLabel')} onSubmit={(event) => {
           event.preventDefault();
           if (query) setFindRequest({ query, index: 0 });
         }}>
           <label className="filter-control">
-            Find in source
+            {t('source.find')}
             <input type="search" maxLength={maxSearchLength} value={query} onChange={(event) => {
               setQuery(event.target.value);
               setFindRequest(null);
             }} />
           </label>
-          <button type="submit" disabled={!query || finding}>Find</button>
+          <button type="submit" disabled={!query || finding}>{t('source.findButton')}</button>
           {found?.count > 1 && (
             <>
               <button type="button" disabled={finding || found.index === 0}
-                onClick={() => setFindRequest({ query, index: found.index - 1 })}>Previous match</button>
+                onClick={() => setFindRequest({ query, index: found.index - 1 })}>{t('source.previousMatch')}</button>
               <button type="button" disabled={finding || found.index + 1 === found.count}
-                onClick={() => setFindRequest({ query, index: found.index + 1 })}>Next match</button>
+                onClick={() => setFindRequest({ query, index: found.index + 1 })}>{t('source.nextMatch')}</button>
             </>
           )}
           <span role="status">
-            {finding ? 'Finding matches…' : found && (
-              found.count > 1 ? `${(found.index + 1).toLocaleString()} of ${found.count.toLocaleString()} matches`
-                : found.count === 1 ? 'Match found' : 'No matches'
+            {finding ? t('source.finding') : found && (
+              found.count > 1 ? t('source.matchPosition', found.index + 1, found.count)
+                : found.count === 1 ? t('source.matchFound') : t('source.noMatches')
             )}
-            {match && <span className="visually-hidden"> on line {match.line.toLocaleString()}, column {(match.start + 1).toLocaleString()}.</span>}
+            {match && <span className="visually-hidden"> {t('source.matchLocation', match.line, match.start + 1)}</span>}
           </span>
         </form>
         {findError && <p className="diagnostics" role="alert">{findError}</p>}
         {(busy || result) && (
           <p className="view-help" role="status">
-            {busy ? 'Loading source page…' : (
-              `Lines ${(result.start + 1).toLocaleString()}–${result.end.toLocaleString()} of ${lineCount.toLocaleString()}`
-            )}
+            {busy ? t('source.loadingPage') : t('source.lineRange', result.start + 1, result.end, lineCount)}
           </p>
         )}
         {result && (
-          <PreviewPagination label="Source" result={result} onPage={(page) => setRequest({ page })} />
+          <PreviewPagination label={t('tab.source')} result={result} onPage={(page) => setRequest({ page })} />
         )}
       </div>
-      <div className="code-frame" role="region" aria-label="RDF source code" aria-busy={busy} tabIndex={0}>
+      <div className="code-frame" role="region" aria-label={t('source.codeLabel')} aria-busy={busy} tabIndex={0}>
         {busy && <SourceLineSkeleton />}
         {visibleResult && <SourcePageLines result={visibleResult} format={format} errorsByLine={errorsByLine} />}
       </div>
@@ -202,7 +202,7 @@ export default function SourceView({ worker, lineCount, errors, format, maxSearc
 
 const SourcePageLines = memo(function SourcePageLines({ result, format, errorsByLine }) {
   return (
-    <ol className="source-code" role="list" aria-label="Source lines" start={result.start + 1}>
+    <ol className="source-code" role="list" aria-label={t('source.linesLabel')} start={result.start + 1}>
       {result.lines.map((line, index) => {
         const lineNumber = result.start + index + 1;
         const lineErrors = errorsByLine.get(lineNumber) ?? [];
@@ -218,9 +218,9 @@ const SourcePageLines = memo(function SourcePageLines({ result, format, errorsBy
               {lineErrors.length ? '!' : ''}
             </span>
             <span className="line-number">
-              <span className="visually-hidden">Line </span>{lineNumber}<span className="visually-hidden">. </span>
+              <span className="visually-hidden">{t('source.lineLabel')} </span>{formatNumber(lineNumber)}<span className="visually-hidden">. </span>
             </span>
-            {lineErrors.length > 0 && <span className="visually-hidden">Parse error: {lineErrors.join('. ')}. </span>}
+            {lineErrors.length > 0 && <span className="visually-hidden">{t('source.parseError', lineErrors.join('. '))} </span>}
             <code dangerouslySetInnerHTML={{ __html: highlight(line, format) }} />
           </li>
         );

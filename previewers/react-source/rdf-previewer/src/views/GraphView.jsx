@@ -12,6 +12,8 @@ import LayoutWorker from '../core/layout.worker.js?worker&inline';
 import { MAX_QUADS, MAX_VISIBLE_QUADS } from '../core/load';
 import { buildGraph } from '../core/model';
 import GraphInspector from './GraphInspector';
+import { formatNumber, t } from '../core/i18n';
+import Message from './Message';
 
 const DIMMED_NODE = '#dde4e8';
 const DIMMED_EDGE = '#eef2f4';
@@ -43,10 +45,14 @@ export default function GraphView({
   return (
     <div className="graph-view">
       <div className="view-toolbar">
-        <h2>Graph</h2>
-        <span>Powered by <a href="https://www.sigmajs.org" target="_blank" rel="noopener noreferrer">Sigma.js</a></span>
+        <h2>{t('tab.graph')}</h2>
+        <span>
+          <Message id="app.poweredBy" params={[
+            <a href="https://www.sigmajs.org" target="_blank" rel="noopener noreferrer">Sigma.js</a>,
+          ]} />
+        </span>
         <label className="filter-control">
-          <span>Layout</span>
+          <span>{t('graph.layout')}</span>
           <select
             value={layout}
             onChange={(event) => {
@@ -55,37 +61,37 @@ export default function GraphView({
               if (nextLayout === 'full') onRequestFullGraph();
             }}
           >
-            <option value="circular">Circular (60 nodes)</option>
-            <option value="full">Force directed</option>
+            <option value="circular">{t('graph.layoutCircular', MAX_GRAPH_NODES)}</option>
+            <option value="full">{t('graph.layoutForce')}</option>
           </select>
         </label>
         {layout === 'full' && (
           <label className="filter-control">
-            <span>Quad limit</span>
+            <span>{t('graph.quadLimit')}</span>
             <select
               value={quadLimit}
               onChange={(event) => onRequestFullGraph(Number(event.target.value))}
             >
               {[MAX_VISIBLE_QUADS, 25_000, 50_000, 100_000, 150_000, MAX_QUADS].map((limit) => (
-                <option key={limit} value={limit}>{limit.toLocaleString()}</option>
+                <option key={limit} value={limit}>{formatNumber(limit)}</option>
               ))}
             </select>
           </label>
         )}
         <label className="filter-control">
-          <span>Filter nodes</span>
+          <span>{t('graph.filter')}</span>
           <input
             type="search"
             maxLength={maxSearchLength}
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
-            placeholder="IRI, literal, or blank node"
+            placeholder={t('graph.filterPlaceholder')}
           />
         </label>
       </div>
       {fullGraphLoading && layout === 'full' && (
         <p className="view-help" role="status">
-          Preparing force-directed graph from up to {quadLimit.toLocaleString()} loaded quads…
+          {t('graph.preparing', quadLimit)}
         </p>
       )}
       {fullGraphError && layout === 'full' && (
@@ -94,11 +100,8 @@ export default function GraphView({
       {graph && (
         <>
           <p className="view-help">
-            Type a filter to choose the starting nodes
-            {truncated && ` (limited to ${MAX_GRAPH_NODES} nodes)`}.
-            {layout === 'full' && (
-              ` Force directed uses up to ${quadLimit.toLocaleString()} Store quads before applying the node filter. Higher limits may be slow.`
-            )}
+            {truncated ? t('graph.filterHelpLimited', MAX_GRAPH_NODES) : t('graph.filterHelp')}
+            {layout === 'full' && ` ${t('graph.forceHelp', quadLimit)}`}
           </p>
           {graph.order ? (
             <GraphExplorer
@@ -108,7 +111,7 @@ export default function GraphView({
               index={index}
               onReset={() => setResetKey((key) => key + 1)}
             />
-          ) : <p className="empty-state">No graph nodes match this filter.</p>}
+          ) : <p className="empty-state">{t('graph.noNodes')}</p>}
         </>
       )}
     </div>
@@ -158,31 +161,31 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
 
   const expand = useCallback((node) => {
     if (layingOutRef.current) {
-      setNotice('Wait for the force-directed layout to finish before expanding nodes.');
+      setNotice(t('graph.waitExpand'));
       return;
     }
     const added = expandNode(graph, index, node);
     const remaining = hiddenNeighborCount(graph, index, node);
     selectItem('node', node);
     setVersion((value) => value + 1);
-    setNotice(added.length
-      ? `Added ${added.length} neighbor${added.length === 1 ? '' : 's'} of ${index.nodes.get(node).label}${
-        remaining ? `; ${remaining} more hidden` : ''}.`
-      : `All neighbors of ${index.nodes.get(node).label} are already shown.`);
+    const { label } = index.nodes.get(node);
+    setNotice(!added.length ? t('graph.allShownOf', label)
+      : remaining ? t('graph.addedRemaining', added.length, label, remaining)
+        : t('graph.added', added.length, label));
     // Added nodes can enlarge the graph bounds, which reframes the view; keep the expanded node in sight.
     if (added.length) centerOn(node, false);
   }, [graph, index, centerOn, selectItem]);
 
   const jumpTo = useCallback((node) => {
     if (layingOutRef.current && !graph.hasNode(node)) {
-      setNotice('Wait for the force-directed layout to finish before revealing hidden nodes.');
+      setNotice(t('graph.waitReveal'));
       return;
     }
     const revealed = revealNode(graph, index, node);
     selectItem('node', node);
     setQuery('');
     setVersion((value) => value + 1);
-    setNotice(revealed ? `Revealed ${index.nodes.get(node).label}, which was not shown before.` : '');
+    setNotice(revealed ? t('graph.revealed', index.nodes.get(node).label) : '');
     centerOn(node);
     inspectorHeadingRef.current?.focus();
   }, [graph, index, centerOn, selectItem]);
@@ -335,9 +338,7 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
       renderer?.kill();
       rendererRef.current = null;
       container.replaceChildren();
-      setError(`Could not display the RDF graph. WebGL2 is required. ${
-        reason instanceof Error ? reason.message : 'Sigma could not start.'
-      }`);
+      setError(t('graph.webglError', reason instanceof Error ? reason.message : t('graph.sigmaFailed')));
       return;
     }
     if (layout === 'full' && graph.order > 1) {
@@ -348,13 +349,13 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
       };
       const failLayout = (message) => {
         finishLayout();
-        setError(`Could not compute the force-directed layout. ${message}`);
+        setError(t('graph.layoutError', message));
       };
       try {
         worker = new LayoutWorker();
         worker.onmessage = ({ data }) => {
           if (data.type === 'error') {
-            failLayout(data.message);
+            failLayout(data.messageKey ? t(data.messageKey) : data.message);
             return;
           }
           graph.updateEachNodeAttributes((node, attributes) => ({
@@ -363,13 +364,13 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
           }), { attributes: ['x', 'y'] });
           finishLayout();
         };
-        worker.onerror = () => failLayout('The background layout worker failed.');
-        worker.onmessageerror = () => failLayout('Could not read the background layout result.');
+        worker.onerror = () => failLayout(t('graph.layoutWorkerFailed'));
+        worker.onmessageerror = () => failLayout(t('graph.layoutUnreadable'));
         layingOutRef.current = true;
         setLayingOut(true);
         worker.postMessage(graph.export());
       } catch (reason) {
-        failLayout(reason instanceof Error ? reason.message : 'The layout worker could not start.');
+        failLayout(reason instanceof Error ? reason.message : t('graph.layoutStart'));
       }
     }
     return () => {
@@ -396,27 +397,27 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
         <form
           className="graph-search"
           role="search"
-          aria-label="Graph nodes"
+          aria-label={t('graph.searchLabel')}
           onSubmit={(event) => {
             event.preventDefault();
             if (results[0]) jumpTo(results[0].id);
           }}
         >
           <label className="filter-control">
-            <span>Search and jump</span>
+            <span>{t('graph.search')}</span>
             <input
               ref={searchRef}
               type="search"
               maxLength={maxSearchLength}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Find any node in the loaded graph"
+              placeholder={t('graph.searchPlaceholder')}
               aria-controls={query.trim() ? 'graph-search-results' : undefined}
               aria-describedby="graph-access-help"
             />
           </label>
           <span className="visually-hidden" role="status">
-            {query.trim() && (results.length ? `${results.length.toLocaleString()} matching nodes shown.` : 'No matching nodes.')}
+            {query.trim() && (results.length ? t('graph.matchingNodes', results.length) : t('graph.noMatchingNodes'))}
           </span>
           {query.trim() && (
             <ul id="graph-search-results" className="graph-search-results">
@@ -427,43 +428,46 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
                     <span className="graph-search-label">
                       {node.label}{node.term.language && ` @${node.term.language}`}
                     </span>
-                    {!graph.hasNode(node.id) && <span className="graph-search-hidden">hidden</span>}
+                    {!graph.hasNode(node.id) && <span className="graph-search-hidden">{t('graph.hidden')}</span>}
                   </button>
                 </li>
-              )) : <li className="graph-search-empty">No matching nodes.</li>}
+              )) : <li className="graph-search-empty">{t('graph.noMatchingNodes')}</li>}
             </ul>
           )}
         </form>
-        <button type="button" className="graph-button" onClick={onReset}>Reset graph</button>
+        <button type="button" className="graph-button" onClick={onReset}>{t('graph.reset')}</button>
       </div>
       <p className="view-help" role="status">
-        Showing {graph.order.toLocaleString()} nodes and {graph.size.toLocaleString()} edges.
-        {' '}Click a node or edge to inspect it. Double-click a node to expand, scroll to zoom and drag to pan.
-        {layingOut && ' Computing force-directed layout…'}
+        {t('graph.showing', graph.order, graph.size)}
+        {' '}{t('graph.help')}
+        {layingOut && ` ${t('graph.computing')}`}
         {notice && ` ${notice}`}
       </p>
       <p className="visually-hidden" id="graph-access-help">
-        Search for a node and choose a result to inspect its RDF details and follow its relationships without using the graph canvas.
+        {t('graph.accessHelp')}
       </p>
-      <ul className="graph-legend" aria-label="Node types">
-        {index.legend.map((entry) => (
-          <li key={entry.key}>
-            <button
-              type="button"
-              aria-pressed={typeKey === entry.key}
-              title={entry.title ?? `Highlight ${entry.label.toLowerCase()} nodes`}
-              onClick={() => {
-                setSelection(null);
-                setNotice('');
-                setTypeKey((key) => key === entry.key ? null : entry.key);
-              }}
-            >
-              <span className={`graph-swatch graph-swatch-${entry.shape}`} style={{ background: entry.color }} aria-hidden="true" />
-              {entry.label}
-              <span className="graph-legend-count">{entry.count.toLocaleString()}</span>
-            </button>
-          </li>
-        ))}
+      <ul className="graph-legend" aria-label={t('graph.legendLabel')}>
+        {index.legend.map((entry) => {
+          const label = entry.key.startsWith('type:') ? entry.label : t(`graph.legend.${entry.key}`);
+          return (
+            <li key={entry.key}>
+              <button
+                type="button"
+                aria-pressed={typeKey === entry.key}
+                title={entry.title ?? t('graph.highlight', label.toLocaleLowerCase(document.documentElement.lang || undefined))}
+                onClick={() => {
+                  setSelection(null);
+                  setNotice('');
+                  setTypeKey((key) => key === entry.key ? null : entry.key);
+                }}
+              >
+                <span className={`graph-swatch graph-swatch-${entry.shape}`} style={{ background: entry.color }} aria-hidden="true" />
+                {label}
+                <span className="graph-legend-count">{formatNumber(entry.count)}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <div className="graph-workspace">
         <div
@@ -471,7 +475,7 @@ function GraphExplorer({ graph, layout, index, onReset, maxSearchLength }) {
           ref={containerRef}
           role="img"
           tabIndex={0}
-          aria-label={`RDF graph with ${graph.order} nodes and ${graph.size} edges`}
+          aria-label={t('graph.canvasLabel', graph.order, graph.size)}
           aria-describedby="graph-access-help"
           aria-busy={layingOut}
         />

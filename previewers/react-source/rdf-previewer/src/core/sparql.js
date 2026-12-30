@@ -1,4 +1,5 @@
 import { DEFAULT_LIMITS, validateSparqlQuery } from './limits.js';
+import { t } from './i18n.js';
 
 let enginePromise;
 
@@ -35,7 +36,7 @@ export async function executeSparql(store, query, limit = MAX_SPARQL_RESULTS, ma
     return { type: 'quads', rows: quads.items, truncated: quads.truncated };
   }
   if (output.resultType === 'void') return { type: 'void' };
-  throw new Error(`Unsupported SPARQL result type: ${output.resultType}`);
+  throw new Error(t('error.unsupportedResult', String(output.resultType)));
 }
 
 async function readLimited(stream, limit, serialize) {

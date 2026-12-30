@@ -2,9 +2,10 @@ import { useState } from 'react';
 
 import { getNodeRelationships, hiddenNeighborCount, MAX_EXPANSION_NODES } from '../core/graph';
 import { termLabel } from '../core/model';
+import { t } from '../core/i18n';
+import Message from './Message';
 
 const RELATIONSHIPS_PER_PAGE = 25;
-const TERM_KINDS = { NamedNode: 'IRI', BlankNode: 'Blank node', Literal: 'Literal', Variable: 'Variable' };
 
 export default function GraphInspector({
   graph, index, node, edge, layingOut, headingRef, onJumpTo, onInspectEdge, onExpand, onCenter, onClear,
@@ -12,9 +13,9 @@ export default function GraphInspector({
   return (
     <aside className="graph-inspector" aria-labelledby="graph-inspector-heading">
       <header>
-        <h3 id="graph-inspector-heading" ref={headingRef} tabIndex={-1}>Inspector</h3>
+        <h3 id="graph-inspector-heading" ref={headingRef} tabIndex={-1}>{t('graph.inspector')}</h3>
         {(node || edge) && (
-          <button type="button" className="graph-button" onClick={onClear}>Clear selection</button>
+          <button type="button" className="graph-button" onClick={onClear}>{t('graph.clearSelection')}</button>
         )}
       </header>
       <div className="graph-inspector-content" key={node?.id ?? edge}>
@@ -31,7 +32,7 @@ export default function GraphInspector({
           />
         ) : edge ? (
           <EdgeDetails graph={graph} index={index} edge={edge} onJumpTo={onJumpTo} />
-        ) : <p>Select a node or edge to see its RDF details.</p>}
+        ) : <p>{t('graph.selectHint')}</p>}
       </div>
     </aside>
   );
@@ -48,29 +49,29 @@ function NodeDetails({ graph, index, node, layingOut, onJumpTo, onInspectEdge, o
 
   return (
     <>
-      <h4>Node</h4>
+      <h4>{t('graph.node')}</h4>
       <dl>
-        <dt>Term kind</dt>
-        <dd>{TERM_KINDS[term.termType] ?? term.termType}</dd>
-        <dt>{term.termType === 'NamedNode' ? 'Full IRI' : 'Value'}</dt>
+        <dt>{t('graph.termKind')}</dt>
+        <dd>{t(`term.${term.termType}`)}</dd>
+        <dt>{term.termType === 'NamedNode' ? t('graph.fullIri') : t('graph.value')}</dt>
         <dd><code>{termValue(node)}</code></dd>
-        {term.language && <><dt>Language</dt><dd>{term.language}</dd></>}
-        {term.datatype && <><dt>Datatype</dt><dd><code>{term.datatype.value}</code></dd></>}
+        {term.language && <><dt>{t('graph.language')}</dt><dd>{term.language}</dd></>}
+        {term.datatype && <><dt>{t('graph.datatype')}</dt><dd><code>{term.datatype.value}</code></dd></>}
         {types.length > 0 && (
           <>
-            <dt>RDF types ({types.length.toLocaleString()})</dt>
+            <dt>{t('graph.rdfTypes', types.length)}</dt>
             <dd>
               <ul>
                 {types.slice(0, 5).map((typeId) => (
                   <li key={typeId}><code>{index.nodes.get(typeId).term.value}</code></li>
                 ))}
               </ul>
-              {types.length > 5 && <p>Additional types are listed under Relationships.</p>}
+              {types.length > 5 && <p>{t('graph.moreTypes')}</p>}
             </dd>
           </>
         )}
       </dl>
-      <p>{shown.toLocaleString()} neighbors shown, {hidden.toLocaleString()} hidden.</p>
+      <p>{t('graph.neighbors', shown, hidden)}</p>
       <div className="graph-inspector-actions">
         <button
           type="button"
@@ -78,26 +79,26 @@ function NodeDetails({ graph, index, node, layingOut, onJumpTo, onInspectEdge, o
           disabled={!hidden || layingOut}
           onClick={() => onExpand(id)}
         >
-          {hidden ? `Expand ${expansion} hidden neighbor${expansion === 1 ? '' : 's'}` : 'All neighbors shown'}
+          {hidden ? t('graph.expand', expansion) : t('graph.allNeighborsShown')}
         </button>
-        <button type="button" className="graph-button" onClick={() => onCenter(id)}>Center</button>
+        <button type="button" className="graph-button" onClick={() => onCenter(id)}>{t('graph.center')}</button>
       </div>
-      <h4>Relationships ({node.edges.length.toLocaleString()})</h4>
+      <h4>{t('graph.relationships', node.edges.length)}</h4>
       {node.edges.length > RELATIONSHIPS_PER_PAGE && (
         <div className="graph-inspector-actions">
-          <span role="status">{(offset + 1).toLocaleString()}-{end.toLocaleString()} of {node.edges.length.toLocaleString()}</span>
+          <span role="status">{t('graph.relationshipRange', offset + 1, end, node.edges.length)}</span>
           <button type="button" className="graph-button" disabled={!offset} onClick={() => setOffset(offset - RELATIONSHIPS_PER_PAGE)}>
-            Previous
+            {t('pagination.previous')}
           </button>
           <button type="button" className="graph-button" disabled={end === node.edges.length} onClick={() => setOffset(end)}>
-            Next
+            {t('pagination.next')}
           </button>
         </div>
       )}
       <ul className="graph-relationships">
         {relationships.map(({ key, direction, other, predicate, graphName, shown: edgeShown }) => (
           <li key={key}>
-            <small>{direction}{!edgeShown && ' (hidden)'}</small>
+            <small>{t(`graph.direction.${direction}`)}{!edgeShown && ` ${t('graph.hiddenEdge')}`}</small>
             {edgeShown ? (
               <button type="button" className="graph-term-button" onClick={() => onInspectEdge(key)} title={predicate.value}>
                 {termLabel(predicate, index.prefixes)}
@@ -114,7 +115,7 @@ function NodeDetails({ graph, index, node, layingOut, onJumpTo, onInspectEdge, o
                 {other.label}{other.term.language && ` @${other.term.language}`}
               </button>
             )}
-            {graphName !== undefined && <small>Graph: {graphName}</small>}
+            {graphName !== undefined && <small>{t('graph.inGraph', graphName)}</small>}
           </li>
         ))}
       </ul>
@@ -130,16 +131,16 @@ function EdgeDetails({ graph, index, edge, onJumpTo }) {
 
   return (
     <>
-      <h4>Edge</h4>
+      <h4>{t('graph.edge')}</h4>
       <dl>
-        <dt>Subject</dt>
+        <dt>{t('graph.subject')}</dt>
         <dd><Endpoint node={subject} onJumpTo={onJumpTo} /></dd>
-        <dt>Predicate</dt>
+        <dt>{t('graph.predicate')}</dt>
         <dd><code>{attrs.title}</code></dd>
-        <dt>Object</dt>
+        <dt>{t('graph.object')}</dt>
         <dd><Endpoint node={object} onJumpTo={onJumpTo} /></dd>
-        <dt>Graph</dt>
-        <dd>{attrs.graphName === undefined ? 'Default graph' : <code>{attrs.graphName}</code>}</dd>
+        <dt>{t('graph.graph')}</dt>
+        <dd>{attrs.graphName === undefined ? t('graph.defaultGraph') : <code>{attrs.graphName}</code>}</dd>
       </dl>
     </>
   );
@@ -151,8 +152,8 @@ function Endpoint({ node, onJumpTo }) {
       <button type="button" className="graph-term-button" onClick={() => onJumpTo(node.id)}>
         <code>{termValue(node)}</code>
       </button>
-      {node.term.language && <small>Language: {node.term.language}</small>}
-      {node.term.datatype && <small>Datatype: <code>{node.term.datatype.value}</code></small>}
+      {node.term.language && <small>{t('graph.languageValue', node.term.language)}</small>}
+      {node.term.datatype && <small><Message id="graph.datatypeValue" params={[<code>{node.term.datatype.value}</code>]} /></small>}
     </>
   );
 }

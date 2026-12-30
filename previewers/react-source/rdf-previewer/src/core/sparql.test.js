@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { DataFactory, Store } from 'n3';
 
 import { executeSparql } from './sparql.js';
 import { createSparqlRunner } from './sparql-runner.js';
+import { messagesFrom, setTranslations } from './i18n.js';
+
+const english = messagesFrom(JSON.parse(readFileSync(new URL('../public/rdf-i18n-en.json', import.meta.url), 'utf8')));
+setTranslations('en', english);
 
 const subject = DataFactory.namedNode('https://example.org/a');
 const predicate = DataFactory.namedNode('https://example.org/p');

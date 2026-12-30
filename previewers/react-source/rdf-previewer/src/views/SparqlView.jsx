@@ -3,6 +3,12 @@ import Prism from 'prismjs';
 import 'prismjs/components/prism-turtle';
 import 'prismjs/components/prism-sparql';
 
+import { t } from '../core/i18n';
+import Message from './Message';
+
+// Same as MAX_SPARQL_RESULTS; importing core/sparql.js would add a Comunica chunk to the main build.
+const MAX_SPARQL_RESULTS = 1_000;
+const QUAD_COLUMNS = ['subject', 'predicate', 'object', 'graph'];
 const DEFAULT_QUERY = `SELECT ?subject ?predicate ?object
 WHERE {
   ?subject ?predicate ?object .
@@ -16,7 +22,7 @@ export default function SparqlView({ prefixes, result, loading, error, onRun, li
   const highlightedQuery = useMemo(() => (
     Prism.highlight(query.endsWith('\n') ? `${query}\n` : query, Prism.languages.sparql, 'sparql')
   ), [query]);
-  const announcement = loading ? 'Running SPARQL query.' : result && resultSummary(result);
+  const announcement = loading ? t('sparql.runningAnnouncement') : result && resultSummary(result);
 
   function submit(event) {
     event.preventDefault();
@@ -26,13 +32,17 @@ export default function SparqlView({ prefixes, result, loading, error, onRun, li
   return (
     <div className="sparql-view">
       <div className="view-toolbar">
-        <h2>SPARQL query</h2>
-        <span>Powered by <a href="https://comunica.dev/" target="_blank" rel="noopener noreferrer">Comunica</a></span>
-        <span>Runs locally against the loaded RDF Store</span>
+        <h2>{t('sparql.heading')}</h2>
+        <span>
+          <Message id="app.poweredBy" params={[
+            <a href="https://comunica.dev/" target="_blank" rel="noopener noreferrer">Comunica</a>,
+          ]} />
+        </span>
+        <span>{t('sparql.local')}</span>
       </div>
       <form className="sparql-form" onSubmit={submit}>
         <label>
-          <span className="sparql-label">Query</span>
+          <span className="sparql-label">{t('sparql.queryLabel')}</span>
           <span className="sparql-editor">
             <span
               ref={highlightRef}
@@ -56,12 +66,14 @@ export default function SparqlView({ prefixes, result, loading, error, onRun, li
         </label>
         <div className="sparql-actions">
           <button type="submit" disabled={loading || !query.trim()}>
-            {loading ? 'Running…' : 'Run query'}
+            {loading ? t('sparql.running') : t('sparql.run')}
           </button>
           <span id="sparql-help">
-            SELECT, ASK, DESCRIBE, and CONSTRUCT are supported.
-            {' '}Queries are limited to {maxSparqlQueryLength.toLocaleString()} characters and {sparqlTimeoutSeconds} seconds.
-            {' '}Results are limited to 1,000 rows.
+            {[
+              t('sparql.supported'),
+              t('sparql.limits', maxSparqlQueryLength, sparqlTimeoutSeconds),
+              t('sparql.resultLimit', MAX_SPARQL_RESULTS),
+            ].join(' ')}
           </span>
         </div>
       </form>
@@ -73,17 +85,16 @@ export default function SparqlView({ prefixes, result, loading, error, onRun, li
 }
 
 function resultSummary(result) {
-  if (result.type === 'boolean') return `Result: ${result.value}.`;
-  if (result.type === 'void') return 'Query completed without returning rows.';
-  const count = result.rows.length;
-  return `${count.toLocaleString()} ${count === 1 ? 'result row' : 'result rows'}${result.truncated ? ', additional rows omitted' : ''}.`;
+  if (result.type === 'boolean') return t('sparql.booleanAnnouncement', String(result.value));
+  if (result.type === 'void') return t('sparql.voidAnnouncement');
+  return t(result.truncated ? 'sparql.rowsAnnouncementTruncated' : 'sparql.rowsAnnouncement', result.rows.length);
 }
 
 function SparqlResult({ result, prefixes }) {
   if (result.type === 'boolean') {
     return (
       <section className="sparql-result">
-        <h3>Result</h3>
+        <h3>{t('sparql.result')}</h3>
         <span className={`sparql-boolean sparql-boolean-${result.value}`}>{String(result.value)}</span>
       </section>
     );
@@ -91,22 +102,22 @@ function SparqlResult({ result, prefixes }) {
   if (result.type === 'void') {
     return (
       <section className="sparql-result">
-        <h3>Query completed</h3>
-        <p>The operation returned no rows.</p>
+        <h3>{t('sparql.completed')}</h3>
+        <p>{t('sparql.noRows')}</p>
       </section>
     );
   }
 
   const headers = result.type === 'bindings'
     ? result.variables
-    : ['Subject', 'Predicate', 'Object', 'Graph'];
+    : QUAD_COLUMNS.map((column) => t(`sparql.${column}`));
   return (
     <section className="sparql-result">
       <div className="sparql-result-heading">
-        <h3 id="sparql-results-heading">Results</h3>
+        <h3 id="sparql-results-heading">{t('sparql.results')}</h3>
         <span>
-          {result.rows.length.toLocaleString()} row{result.rows.length === 1 ? '' : 's'}
-          {result.truncated && ' (additional rows omitted)'}
+          {t('sparql.rowCount', result.rows.length)}
+          {result.truncated && ` ${t('sparql.omitted')}`}
         </span>
       </div>
       <div className="sparql-table-frame">
@@ -120,13 +131,13 @@ function SparqlResult({ result, prefixes }) {
                 {headers.map((header, columnIndex) => {
                   const term = result.type === 'bindings'
                     ? row[columnIndex]
-                    : row[['subject', 'predicate', 'object', 'graph'][columnIndex]];
+                    : row[QUAD_COLUMNS[columnIndex]];
                   return <td key={header}>{term ? formatTerm(term, prefixes) : '—'}</td>;
                 })}
               </tr>
             ))}
             {!result.rows.length && (
-              <tr><td className="sparql-no-results" colSpan={headers.length}>No results.</td></tr>
+              <tr><td className="sparql-no-results" colSpan={headers.length}>{t('sparql.noResults')}</td></tr>
             )}
           </tbody>
         </table>
@@ -150,6 +161,6 @@ function formatTerm(term, prefixes) {
         : '';
     return `"${term.value}"${suffix}`;
   }
-  if (term.termType === 'DefaultGraph') return '(default graph)';
+  if (term.termType === 'DefaultGraph') return t('sparql.defaultGraph');
   return term.value;
 }

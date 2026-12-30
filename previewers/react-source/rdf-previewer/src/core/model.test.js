@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 import { Store } from 'n3';
@@ -12,6 +13,10 @@ import {
   createGraphIndex, createGraphPreview, expandNode, getNodeRelationships, hiddenNeighborCount,
   revealNode, searchNodes,
 } from './graph.js';
+import { messagesFrom, setTranslations } from './i18n.js';
+
+const english = messagesFrom(JSON.parse(readFileSync(new URL('../public/rdf-i18n-en.json', import.meta.url), 'utf8')));
+setTranslations('en', english);
 
 test('parses Turtle and groups quads by subject', () => {
   const parsed = parseRdf(`

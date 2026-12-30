@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 function withoutTrailingSlash(value) {
   return value.replace(/\/+$/, '');
 }
@@ -14,7 +15,7 @@ function addSearchParam(url, name, value) {
 async function resolveCallback(url) {
   const response = await fetch(url, { credentials: 'include' });
   if (!response.ok) {
-    throw new Error(`Dataverse callback failed (${response.status})`);
+    throw new Error(t('error.callbackFailed', String(response.status)));
   }
 
   const body = await response.json();
@@ -24,7 +25,7 @@ async function resolveCallback(url) {
   )?.signedUrl;
 
   if (!signedUrl) {
-    throw new Error('Dataverse did not return a signed file URL.');
+    throw new Error(t('error.noSignedUrl'));
   }
 
   return {
@@ -44,7 +45,7 @@ export async function resolveDataverseFile(search) {
       if (error instanceof Error) {
         throw error;
       }
-      throw new Error('Could not decode the Dataverse callback.');
+      throw new Error(t('error.callbackDecode'));
     }
   }
 
@@ -53,7 +54,7 @@ export async function resolveDataverseFile(search) {
   const siteUrl = withoutTrailingSlash(params.get('siteUrl') ?? '');
   const fileId = params.get('fileid') ?? '';
   if (!siteUrl || !fileId) {
-    throw new Error('This preview requires the Dataverse siteUrl and fileid parameters.');
+    throw new Error(t('error.missingParams'));
   }
 
   let url = `${siteUrl}/api/access/datafile/${encodeURIComponent(fileId)}?gbrecs=true`;
@@ -70,11 +71,11 @@ export async function fetchDataverseResponse(search) {
 
   const response = await fetch(file.url, { credentials: 'include' });
   if (!response.ok) {
-    throw new Error(`Could not retrieve the RDF file (${response.status}).`);
+    throw new Error(t('error.retrieveFailed', String(response.status)));
   }
 
   if (!response.body) {
-    throw new Error('The RDF response does not provide a readable stream.');
+    throw new Error(t('error.noStream'));
   }
   const headerSize = Number.parseInt(response.headers.get('content-length') ?? '', 10);
   return {

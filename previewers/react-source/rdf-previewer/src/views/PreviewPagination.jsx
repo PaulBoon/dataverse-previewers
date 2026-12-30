@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { t } from '../core/i18n';
+
 let nextRequestId = 0;
 
 export function afterPreviewPaint(callback) {
@@ -22,7 +24,7 @@ export function usePreviewPage(worker, type, request) {
     try {
       worker.postMessage({ ...request, type, requestId });
     } catch (reason) {
-      setResponse({ request, error: reason instanceof Error ? reason.message : 'Could not request the page.' });
+      setResponse({ request, error: reason instanceof Error ? reason.message : t('error.pageRequest') });
     }
     return () => worker.removeEventListener('message', receive);
   }, [worker, type, request]);
@@ -60,27 +62,27 @@ export default function PreviewPagination({ label, result, onPage }) {
   }
 
   return (
-    <nav className="preview-pagination" aria-label={`${label} pagination`}>
-      <button type="button" aria-label="First page" disabled={page === 1} onClick={(event) => navigate(event, 1)}>
-        <span aria-hidden="true">&laquo;</span> First
+    <nav className="preview-pagination" aria-label={t('pagination.label', label)}>
+      <button type="button" aria-label={t('pagination.firstPage')} disabled={page === 1} onClick={(event) => navigate(event, 1)}>
+        <span aria-hidden="true">&laquo;</span> {t('pagination.first')}
       </button>
-      <button type="button" aria-label="Previous page" disabled={page === 1} onClick={(event) => navigate(event, page - 1)}>
-        <span aria-hidden="true">&lsaquo;</span> Previous
+      <button type="button" aria-label={t('pagination.previousPage')} disabled={page === 1} onClick={(event) => navigate(event, page - 1)}>
+        <span aria-hidden="true">&lsaquo;</span> {t('pagination.previous')}
       </button>
       <form onSubmit={submit}>
         <label>
-          Page{' '}
+          {t('pagination.page')}{' '}
           <input type="number" name="page" min={1} max={pageCount} required ref={pageInput} defaultValue={page}
             aria-describedby={pageCountId} />
         </label>
-        <span id={pageCountId}>of {pageCount.toLocaleString()}</span>
-        <button type="submit" aria-label="Go to page">Go <span aria-hidden="true">&rarr;</span></button>
+        <span id={pageCountId}>{t('pagination.of', pageCount)}</span>
+        <button type="submit" aria-label={t('pagination.goToPage')}>{t('pagination.go')} <span aria-hidden="true">&rarr;</span></button>
       </form>
-      <button type="button" aria-label="Next page" disabled={page === pageCount} onClick={(event) => navigate(event, page + 1)}>
-        Next <span aria-hidden="true">&rsaquo;</span>
+      <button type="button" aria-label={t('pagination.nextPage')} disabled={page === pageCount} onClick={(event) => navigate(event, page + 1)}>
+        {t('pagination.next')} <span aria-hidden="true">&rsaquo;</span>
       </button>
-      <button type="button" aria-label="Last page" disabled={page === pageCount} onClick={(event) => navigate(event, pageCount)}>
-        Last <span aria-hidden="true">&raquo;</span>
+      <button type="button" aria-label={t('pagination.lastPage')} disabled={page === pageCount} onClick={(event) => navigate(event, pageCount)}>
+        {t('pagination.last')} <span aria-hidden="true">&raquo;</span>
       </button>
     </nav>
   );

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 import { DataFactory } from 'n3';
@@ -7,6 +8,10 @@ import { DataFactory } from 'n3';
 import {
   loadRdfStream, MAX_QUADS, MAX_VISIBLE_QUADS,
 } from './load.js';
+import { messagesFrom, setTranslations } from './i18n.js';
+
+const english = messagesFrom(JSON.parse(readFileSync(new URL('../public/rdf-i18n-en.json', import.meta.url), 'utf8')));
+setTranslations('en', english);
 
 const encoder = new TextEncoder();
 const PREVIEW_BYTES = 25 * 1024 * 1024;
@@ -219,13 +224,14 @@ test('loading worker defaults to 10,000 graph quads and honors larger limits wit
     };
     import(workerData.module).then(() => {
       parentPort.on('message', (data) => self.onmessage({ data }));
-      self.onmessage({ data: { search: '?siteUrl=https://example.org&fileid=1' } });
+      self.onmessage({ data: { search: '?siteUrl=https://example.org&fileid=1', i18n: workerData.i18n } });
     });
   `, {
     eval: true,
     workerData: {
       module: new URL('./rdf.worker.js', import.meta.url).href,
       source,
+      i18n: { locale: 'en', messages: english },
     },
   });
   t.after(() => worker.terminate());

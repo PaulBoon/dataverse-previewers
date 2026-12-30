@@ -2,6 +2,7 @@ import { DataFactory, Parser, Store } from 'n3';
 
 import { DEFAULT_LIMITS } from './limits.js';
 import { commonPrefixes, detectRdfFormat, diagnosticFromError } from './parse.js';
+import { t } from './i18n.js';
 
 export const MAX_QUADS = DEFAULT_LIMITS.maxQuads;
 export const MAX_VISIBLE_QUADS = 10_000;
@@ -95,7 +96,7 @@ export async function loadRdfStream(
   }
   format ??= detectRdfFormat(contentType);
   if (downloadTruncated && format === 'JSON-LD') {
-    throw new Error(`This JSON-LD file exceeds the ${maxDownloadMiB} MiB preview download limit and cannot be previewed partially. Download the original file from Dataverse to view it.`);
+    throw new Error(t('error.jsonLdTooLarge', maxDownloadMiB));
   }
   onProgress({ quads: totalQuads, bytes });
 
@@ -135,7 +136,7 @@ async function createParser({ contentType, sample, baseIRI, onQuad, onPrefix }) 
         ignoreMissingContextLinkHeader: true,
         documentLoader: {
           async load(url) {
-            throw new Error(`Remote JSON-LD contexts are disabled: ${url}`);
+            throw new Error(t('error.remoteContext', url));
           },
         },
       }),

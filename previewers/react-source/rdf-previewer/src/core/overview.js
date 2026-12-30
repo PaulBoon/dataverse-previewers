@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 export const FACET_LIMIT = 10;
 
@@ -78,9 +79,9 @@ export function queryOverview(store, summary, classId, propertyPath, allProperti
       else if (object.termType === 'NamedNode' || object.termType === 'BlankNode') targets.add(object.id);
     }
 
-    if (!predicate) throw new Error('The property was not found at this point in the path.');
+    if (!predicate) throw new Error(t('error.propertyNotFound'));
     if (values.size || !targets.size) {
-      if (index !== propertyPath.length - 1) throw new Error('The property path cannot continue through this property.');
+      if (index !== propertyPath.length - 1) throw new Error(t('error.propertyPathEnd'));
       propertyId = id;
       break;
     }

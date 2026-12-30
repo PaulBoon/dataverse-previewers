@@ -13,13 +13,14 @@ self.onmessage = ({ data }) => {
       },
     });
     if (Object.values(positions).some(({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y))) {
-      throw new Error('The layout produced invalid node positions.');
+      self.postMessage({ type: 'error', messageKey: 'error.layoutPositions' });
+      return;
     }
     self.postMessage({ type: 'done', positions });
   } catch (reason) {
-    self.postMessage({
-      type: 'error',
-      message: reason instanceof Error ? reason.message : 'The force-directed layout failed.',
-    });
+    // This worker has no translations; the UI translates messageKey.
+    self.postMessage(reason instanceof Error
+      ? { type: 'error', message: reason.message }
+      : { type: 'error', messageKey: 'error.layoutFailed' });
   }
 };

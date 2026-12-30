@@ -1,4 +1,5 @@
 import { Parser } from 'n3';
+import { t } from './i18n.js';
 
 export function parserFormat(contentType) {
   if (/n-quads/i.test(contentType)) return 'N-Quads';
@@ -27,7 +28,7 @@ export function diagnosticFromError(error) {
   const contextLine = error?.context?.line ?? error?.line ?? error?.lineNumber;
   return {
     line: Number.isFinite(contextLine) ? contextLine : Number(lineMatch?.[1] ?? 1),
-    message: error?.message ?? 'The RDF could not be parsed.',
+    message: error?.message ?? t('error.parseFailed'),
   };
 }
 

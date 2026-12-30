@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 export const DEFAULT_LIMITS = Object.freeze({
   maxDownloadMiB: 25,
   maxQuads: 200_000,
@@ -62,16 +63,16 @@ export async function loadPreviewConfig(url) {
 }
 
 export function validateSearchText(text, maxLength) {
-  if (typeof text !== 'string') throw new Error('Invalid search text.');
+  if (typeof text !== 'string') throw new Error(t('error.invalidSearch'));
   if (text.length > maxLength) {
-    throw new Error(`Search text is limited to ${maxLength.toLocaleString()} characters.`);
+    throw new Error(t('error.searchTooLong', maxLength));
   }
 }
 
 export function validateSparqlQuery(query, maxLength) {
-  if (typeof query !== 'string') throw new Error('Invalid SPARQL query.');
+  if (typeof query !== 'string') throw new Error(t('error.invalidSparql'));
   if (query.length > maxLength) {
-    throw new Error(`SPARQL queries are limited to ${maxLength.toLocaleString()} characters.`);
+    throw new Error(t('error.sparqlTooLong', maxLength));
   }
-  if (!query.trim()) throw new Error('Enter a SPARQL query.');
+  if (!query.trim()) throw new Error(t('error.sparqlEmpty'));
 }

@@ -17,3 +17,5 @@ files:
 - ./dist/css/rdf.css
 - ./dist/RDFPreview.html
 - ./dist/rdf-preview-config.json
+- ./dist/rdf-i18n-en.json
+- ./dist/rdf-i18n-nl.json

@@ -186,6 +186,56 @@ produces the full bundle; no rebuild is needed to omit the optional files.
 Restore those files before re-enabling a view. If the config file is missing
 or unreadable, both views default to enabled.
 
+## Languages
+
+The interface language comes from the `locale` URL parameter that Dataverse
+adds to the previewer URL (for example `locale=nl`), as in the other
+previewers. English (`en`) and Dutch (`nl`) are included. Translations are
+plain JSON files deployed next to `RDFPreview.html`:
+
+```text
+RDFPreview.html
+rdf-i18n-en.json
+rdf-i18n-nl.json
+```
+
+They are separate from the shared `i18n/<locale>.json` files used by the
+jQuery previewers. `rdf-i18n-en.json` lists the available languages in
+`@metadata.locales`. The preview only requests a translation file for a
+language in that list, so unsupported languages do not cause 404 requests.
+Region codes fall back to the language (`nl_BE` uses `nl`), and anything else
+falls back to English. Messages missing from a translation are shown in
+English. A failed or slow (over three seconds) translation request also falls
+back to English without a preview error.
+
+### Adding or changing a language
+
+No rebuild is needed:
+
+1. Copy `rdf-i18n-en.json` to `rdf-i18n-<locale>.json`, for example
+   `rdf-i18n-de.json` or `rdf-i18n-pt_BR.json`, and translate the values. Do not
+   change the keys. Omit `@metadata.locales`; only the English file uses it.
+2. Add the locale to `@metadata.locales` in the deployed `rdf-i18n-en.json`.
+   Use the form `language` or `language_REGION` (for example `pt_BR`).
+3. Serve the files with `Cache-Control: no-cache` and reload the preview.
+
+Unlike `rdf-preview-config.json`, the translation files are replaced when the
+previewer is republished. Keep local translations with your deployment
+configuration and reapply them, or contribute them to the repository.
+
+Messages use the jquery.i18n syntax of the other previewers. `$1`, `$2`, … are
+parameters; keep all of them. `{{PLURAL:$1|one|other}}` selects a form using
+the language's plural rules, in CLDR order (`zero`, `one`, `two`, `few`, `many`,
+`other`, limited to the categories the language uses). Explicit forms such as
+`{{PLURAL:$1|0=none|one item|$1 items}}` take precedence. Numbers are formatted
+for the selected language. Messages are always shown as plain text, not HTML.
+
+To include a language in the repository build, add the file to `src/public/`,
+add its locale to `@metadata.locales` in `src/public/rdf-i18n-en.json`, and add
+it to `files` in `previewer-meta.yml`. `npm test` checks that every listed
+translation has the same keys and parameters as English. Errors reported by the
+RDF parsers and Comunica are shown in their original English.
+
 ## Large files
 
 The response is decoded and parsed incrementally in an inline Web Worker, keeping
@@ -237,7 +287,13 @@ The React-independent logic lives in `src/core/`:
   expands, and searches the Graphology graph used by Sigma.
 - `layout.worker.js` computes the force-directed node positions.
 - `sparql.js` executes and serializes bounded Comunica query results.
+- `i18n.js` selects and loads the translation files and formats messages. Workers
+  receive the active messages from the main thread.
 - `model.test.js` verifies the parser/model behavior.
+
+Static files copied unchanged to the root of `dist/`, such as the
+translations and `rdf-preview-config.json`, live in `src/public/`. That keeps
+them under `checkdir: ./src`, so CI rebuilds when they change.
 
 
 ## Development

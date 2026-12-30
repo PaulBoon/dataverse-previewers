@@ -12,6 +12,7 @@ const jsChunkFileName = ({ name }) => jsFileName(`${name}.js`);
 export default defineConfig({
   plugins: [react()],
   base: './',
+  publicDir: 'src/public',
   worker: {
     format: 'es',
     rollupOptions: {

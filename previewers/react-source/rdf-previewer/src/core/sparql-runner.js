@@ -1,4 +1,5 @@
 import { DEFAULT_LIMITS, validateSparqlQuery } from './limits.js';
+import { getTranslations, t } from './i18n.js';
 
 export function createSparqlRunner(
   createWorker = () => new Worker(new URL('./sparql.worker.js', import.meta.url), { type: 'module' }),
@@ -9,7 +10,7 @@ export function createSparqlRunner(
   return async (store, query, limits = DEFAULT_LIMITS) => {
     const { maxSparqlQueryLength, sparqlTimeoutSeconds } = limits;
     validateSparqlQuery(query, maxSparqlQueryLength);
-    if (running) throw new Error('A SPARQL query is already running.');
+    if (running) throw new Error(t('error.sparqlBusy'));
     const needsStore = !worker;
     const activeWorker = worker ??= createWorker();
     running = true;
@@ -18,17 +19,20 @@ export function createSparqlRunner(
       return await new Promise((resolve, reject) => {
         const timeout = sparqlTimeoutSeconds * 1_000;
         const deadline = performance.now() + timeout;
-        const expire = () => reject(new Error(`SPARQL query timed out after ${sparqlTimeoutSeconds} seconds. Try narrowing your query.`));
+        const expire = () => reject(new Error(t('error.sparqlTimeout', sparqlTimeoutSeconds)));
 
         activeWorker.onmessage = ({ data }) => {
           if (performance.now() >= deadline) expire();
           else resolve(data);
         };
-        activeWorker.onerror = () => reject(new Error('The SPARQL worker failed.'));
-        activeWorker.onmessageerror = () => reject(new Error('Could not read the SPARQL worker result.'));
+        activeWorker.onerror = () => reject(new Error(t('error.sparqlWorkerFailed')));
+        activeWorker.onmessageerror = () => reject(new Error(t('error.sparqlWorkerUnreadable')));
         timer = setTimeout(expire, timeout);
         const request = { query, maxSparqlQueryLength };
-        if (needsStore) request.quads = Array.from(store, (quad) => quad.toJSON());
+        if (needsStore) {
+          request.quads = Array.from(store, (quad) => quad.toJSON());
+          request.i18n = getTranslations();
+        }
         activeWorker.postMessage(request);
       });
     } catch (reason) {

@@ -3,11 +3,12 @@ import { DataFactory } from 'n3';
 
 import { safeExternalUrl, termLabel } from '../core/model';
 import PreviewPagination, { focusPreviewTarget, usePreviewPage } from './PreviewPagination';
+import { t } from '../core/i18n';
 
 export function ResourceSkeleton() {
   return (
     <div className="resource-view" aria-hidden="true">
-      <div className="view-toolbar"><h2>Resources</h2></div>
+      <div className="view-toolbar"><h2>{t('tab.resources')}</h2></div>
       <div className="resource-list resource-skeleton">
         {[1, 2, 3].map((card) => (
           <div className="resource-card" key={card}>
@@ -47,32 +48,32 @@ export default function ResourceView({ worker, prefixes, maxSearchLength }) {
   return (
     <div className="resource-view">
       <div className="view-toolbar">
-        <h2>Resources</h2>
+        <h2>{t('tab.resources')}</h2>
         <label className="filter-control">
-          <span>Filter</span>
+          <span>{t('resources.filter')}</span>
           <input
             type="search"
             maxLength={maxSearchLength}
             value={request.filter}
             onChange={(event) => setRequest({ page: 1, filter: event.target.value })}
-            placeholder="Subject, predicate, or value"
+            placeholder={t('resources.filterPlaceholder')}
           />
         </label>
       </div>
       {error && <p className="diagnostics" role="alert">{error}</p>}
       <p className="view-help" role="status">
-        {loading ? 'Loading resources…' : result && (
+        {loading ? t('resources.loading') : result && (
           <>
-            {result.matches.toLocaleString()} of {result.total.toLocaleString()} resources
+            {t('resources.count', result.matches, result.total)}
             {result.statementCount > 0 && (
-              ` · Statements ${(result.start + 1).toLocaleString()}–${result.end.toLocaleString()} of ${result.statementCount.toLocaleString()}`
+              ` · ${t('resources.statementRange', result.start + 1, result.end, result.statementCount)}`
             )}
           </>
         )}
       </p>
       {result && (
         <>
-          <PreviewPagination label="Resources" result={result} onPage={changePage} />
+          <PreviewPagination label={t('tab.resources')} result={result} onPage={changePage} />
           <div className="resource-list">
             {groups.map((group) => (
               <ResourceCard key={group.id} group={group} {...{ prefixes, subjectIds, jump }} />
@@ -93,7 +94,7 @@ function ResourceCard({ group, prefixes, subjectIds, jump }) {
         {termLabel(group.term, prefixes)}
         {(group.start > 0 || group.end < group.total) && (
           <small className="resource-statement-range">
-            {` · ${(group.start + 1).toLocaleString()}–${group.end.toLocaleString()} of ${group.total.toLocaleString()} statements`}
+            {` · ${t('resources.cardRange', group.start + 1, group.end, group.total)}`}
           </small>
         )}
       </h3>
@@ -179,5 +180,5 @@ function anchorId(id) {
 }
 
 function EmptyState() {
-  return <p className="empty-state">No resources match this filter.</p>;
+  return <p className="empty-state">{t('resources.empty')}</p>;
 }

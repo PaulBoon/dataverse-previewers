@@ -1,5 +1,6 @@
 import { DEFAULT_LIMITS, validateSearchText } from './limits.js';
 import { groupBySubject, termLabel } from './model.js';
+import { t } from './i18n.js';
 
 const SOURCE_PAGE_SIZE = 10_000;
 const RESOURCE_PAGE_SIZE = 1_000;
@@ -29,7 +30,7 @@ export function createSourceFinder(lines, maxLength = DEFAULT_LIMITS.maxSearchLe
   return (query, index) => {
     validateSearchText(query, maxLength);
     if (!query.length || !Number.isSafeInteger(index) || index < 0) {
-      throw new Error('Invalid Source search.');
+      throw new Error(t('error.invalidSourceSearch'));
     }
     if (query !== lastQuery) {
       pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
@@ -43,7 +44,7 @@ export function createSourceFinder(lines, maxLength = DEFAULT_LIMITS.maxSearchLe
       lastQuery = query;
     }
     if (!count) return { count, match: null };
-    if (index >= count) throw new Error('The Source match was not found.');
+    if (index >= count) throw new Error(t('error.sourceMatchNotFound'));
 
     // Keep an index per matching line, not a separate entry for every occurrence.
     let low = 0;
@@ -107,7 +108,7 @@ export function createResourcePager(store, prefixes, subjectOrder, maxLength = D
 
     if (target !== undefined) {
       const position = matching.positions.get(target);
-      if (position === undefined) throw new Error('The linked resource was not found.');
+      if (position === undefined) throw new Error(t('error.resourceNotFound'));
       page = Math.floor(position / RESOURCE_PAGE_SIZE) + 1;
     }
 

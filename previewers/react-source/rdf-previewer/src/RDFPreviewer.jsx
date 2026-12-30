@@ -2,22 +2,18 @@ import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useSta
 import { DataFactory } from 'n3';
 
 import RdfWorker from './core/rdf.worker.js?worker';
+import { formatNumber, getTranslations, t } from './core/i18n';
 import { MAX_VISIBLE_QUADS } from './core/load';
 import OverviewView from './views/OverviewView';
 import ResourceView, { ResourceSkeleton } from './views/ResourceView';
 import SourceView, { SourceSkeleton } from './views/SourceView';
+import Message from './views/Message';
 import { afterPreviewPaint } from './views/PreviewPagination';
 
 const GraphView = lazy(() => import('./views/GraphView'));
 const SparqlView = lazy(() => import('./views/SparqlView'));
 
-const allTabs = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'resources', label: 'Resources' },
-  { id: 'source', label: 'Source' },
-  { id: 'graph', label: 'Graph' },
-  { id: 'sparql', label: 'SPARQL' },
-];
+const allTabs = ['overview', 'resources', 'source', 'graph', 'sparql'].map((id) => ({ id }));
 
 /** 
  * @description RDF previewer component with tabs for Resources, Source, and Graph views.
@@ -93,11 +89,13 @@ export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
           fail(data.message);
         }
       };
-      worker.onerror = () => fail('The RDF background loader failed.');
-      worker.onmessageerror = () => fail('Could not read the RDF background loader result.');
-      worker.postMessage({ search: window.location.search, limits, enableGraph, enableSparql });
+      worker.onerror = () => fail(t('error.loaderFailed'));
+      worker.onmessageerror = () => fail(t('error.loaderUnreadable'));
+      worker.postMessage({
+        search: window.location.search, limits, enableGraph, enableSparql, i18n: getTranslations(),
+      });
     } catch (reason) {
-      fail(reason instanceof Error ? reason.message : 'Unable to start the RDF background loader.');
+      fail(reason instanceof Error ? reason.message : t('error.loaderStart'));
     }
     return () => {
       worker?.terminate();
@@ -110,10 +108,10 @@ export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
     setOverviewError('');
     setOverviewLoading(true);
     try {
-      if (!workerRef.current) throw new Error('The RDF background loader is no longer available.');
+      if (!workerRef.current) throw new Error(t('error.loaderUnavailable'));
       workerRef.current.postMessage({ type: 'overview', requestId, classId, propertyPath, allProperties, valueLimit });
     } catch (reason) {
-      setOverviewError(reason instanceof Error ? reason.message : 'Could not request the RDF overview.');
+      setOverviewError(reason instanceof Error ? reason.message : t('error.overviewRequest'));
       setOverviewLoading(false);
     }
   }, []);
@@ -130,14 +128,14 @@ export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
     setFullGraphLoading(false);
     if (quadLimit === MAX_VISIBLE_QUADS || fullGraph?.quadLimit === quadLimit) return;
     if (!workerRef.current) {
-      setFullGraphError('The RDF background loader is no longer available.');
+      setFullGraphError(t('error.loaderUnavailable'));
       return;
     }
     try {
       workerRef.current.postMessage({ type: 'full-graph', quadLimit, requestId });
       setFullGraphLoading(true);
     } catch (reason) {
-      setFullGraphError(reason instanceof Error ? reason.message : 'Could not request the force-directed graph.');
+      setFullGraphError(reason instanceof Error ? reason.message : t('error.graphRequest'));
     }
   }
 
@@ -147,10 +145,10 @@ export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
     setSparqlError('');
     setSparqlLoading(true);
     try {
-      if (!workerRef.current) throw new Error('The RDF background loader is no longer available.');
+      if (!workerRef.current) throw new Error(t('error.loaderUnavailable'));
       workerRef.current.postMessage({ type: 'sparql', requestId, query });
     } catch (reason) {
-      setSparqlError(reason instanceof Error ? reason.message : 'Could not execute the SPARQL query.');
+      setSparqlError(reason instanceof Error ? reason.message : t('error.sparqlFailed'));
       setSparqlLoading(false);
     }
   }
@@ -174,17 +172,15 @@ export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
     document.getElementById(`rdf-tab-${enabled[next].id}`).focus();
   }
 
-  const partialPreviewMessage = parsed?.downloadTruncated
-    ? ` Partial preview: Only the first ${limits.maxDownloadMiB} MiB were read. Download the original file from Dataverse to view the full file.`
-    : '';
+  const partialPreviewMessage = parsed?.downloadTruncated ? t('status.partialPreview', limits.maxDownloadMiB) : '';
 
   return (
     <main className="rdf-app">
       <header className="app-header">
         <div>
-          <p className="eyebrow">Dataverse RDF Previewer</p>
+          <p className="eyebrow">{t('app.eyebrow')}</p>
           <h1>
-            RDF file{' '}
+            {t('app.heading')}{' '}
             {(contentType || fileSize !== null) && (
               <span className="file-details">
                 {[contentType, formatFileSize(fileSize)].filter(Boolean).join(' · ')}
@@ -193,10 +189,12 @@ export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
           </h1>
         </div>
         {parsed && (
-          <div className="summary" role="group" aria-label="RDF file summary">
-            <span><strong>{parsed.totalQuads.toLocaleString()}</strong> quads loaded</span>
+          <div className="summary" role="group" aria-label={t('summary.label')}>
+            <span>
+              <Message id="summary.quadsLoaded" params={[parsed.totalQuads, <strong>{formatNumber(parsed.totalQuads)}</strong>]} />
+            </span>
             <span className={parsed.errors.length ? 'summary-error' : ''}>
-              <strong>{parsed.errors.length}</strong> parse errors
+              <Message id="summary.parseErrors" params={[parsed.errors.length, <strong>{formatNumber(parsed.errors.length)}</strong>]} />
             </span>
           </div>
         )}
@@ -206,37 +204,41 @@ export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
         <div className="loading-status">
           <span className="spinner" aria-hidden="true" />
           <span>
-            Loading RDF file… {progress.quads.toLocaleString()} / {limits.maxQuads.toLocaleString()} quads
-            {progress.bytes > 0 && ` · ${formatFileSize(progress.bytes)} received`}
+            {t('status.loading', progress.quads, limits.maxQuads)}
+            {progress.bytes > 0 && ` · ${t('status.received', formatFileSize(progress.bytes))}`}
           </span>
         </div>
       )}
       <p className="visually-hidden" role="status">
-        {loading ? 'Loading and parsing the RDF file. Resources and Source will be available when ready.'
-          : parsed && `${parsed.totalQuads.toLocaleString()} quads loaded.${partialPreviewMessage}${parsed.truncated ? ' The Store limit was reached.' : ''}${parsed.errors.length ? ' Parse errors are available in Source.' : ''}`}
+        {loading ? t('status.loadingAnnouncement') : parsed && sentences(
+          t('status.quadsLoaded', parsed.totalQuads),
+          partialPreviewMessage,
+          parsed.truncated && t('status.storeLimitReached'),
+          parsed.errors.length > 0 && t('status.parseErrorsInSource'),
+        )}
       </p>
-      {!loading && error && <Status title="Could not load RDF" message={error} isError />}
+      {!loading && error && <Status title={t('error.loadTitle')} message={error} isError />}
       {!error && (loading || parsed) && (
         <>
           {parsed && <p className="preview-status">
-            {parsed.truncated && `Parsing stopped at the ${limits.maxQuads.toLocaleString()}-quad Store limit. `}
-            {parsed.totalQuads.toLocaleString()} quads loaded.
-            {partialPreviewMessage}
-            {enableGraph && parsed.totalQuads > parsed.quads.length && (
-              ` Graphs default to ${MAX_VISIBLE_QUADS.toLocaleString()} quads; increase the force-directed quad limit to use more.`
+            {sentences(
+              parsed.truncated && t('status.storeLimitStopped', limits.maxQuads),
+              t('status.quadsLoaded', parsed.totalQuads),
+              partialPreviewMessage,
+              enableGraph && parsed.totalQuads > parsed.quads.length && t('status.graphDefault', MAX_VISIBLE_QUADS),
             )}
             {parsed.errors.length > 0 && (
-              <> Parsing stopped because of an RDF syntax error.{' '}
+              <> {t('status.syntaxError')}{' '}
                 <button type="button" className="overview-diagnostics-link" onClick={() => {
                   setActiveTab('source');
                   document.getElementById('rdf-tab-source').focus();
                 }}>
-                  View parse errors
+                  {t('status.viewParseErrors')}
                 </button>
               </>
             )}
           </p>}
-          <div className="tabs" role="tablist" aria-label="RDF preview views" onBlur={(event) => {
+          <div className="tabs" role="tablist" aria-label={t('tabs.label')} onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget)) setFocusedTab(null);
           }}>
             {tabs.map((tab) => (
@@ -254,7 +256,7 @@ export default function RDFPreviewer({ limits, enableGraph, enableSparql }) {
                 onKeyDown={(event) => moveTabFocus(event, tab.id)}
                 onClick={() => setActiveTab(tab.id)}
               >
-                {tab.label}
+                {t(`tab.${tab.id}`)}
               </button>
             ))}
           </div>
@@ -338,7 +340,7 @@ function PreviewPanel({ loading, Skeleton, children }) {
   const busy = loading || !ready;
   return (
     <>
-      {busy && <span className="visually-hidden" role="status">Preparing preview…</span>}
+      {busy && <span className="visually-hidden" role="status">{t('status.preparingPreview')}</span>}
       {busy ? <Skeleton /> : children}
     </>
   );
@@ -348,7 +350,7 @@ function ViewLoading({ label }) {
   return (
     <div className="loading-status view-loading" role="status">
       <span className="spinner" aria-hidden="true" />
-      <span>Loading {label === 'sparql' ? 'SPARQL' : label} view…</span>
+      <span>{t('status.loadingView', t(`tab.${label}`))}</span>
     </div>
   );
 }
@@ -363,9 +365,13 @@ function Status({ title, message, isError = false }) {
   );
 }
 
+function sentences(...parts) {
+  return parts.filter(Boolean).join(' ');
+}
+
 function formatFileSize(bytes) {
   if (!Number.isFinite(bytes)) return '';
-  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024) return `${formatNumber(bytes)} B`;
 
   const units = ['KB', 'MB', 'GB', 'TB'];
   let value = bytes / 1024;
@@ -374,5 +380,8 @@ function formatFileSize(bytes) {
     value /= 1024;
     unitIndex += 1;
   }
-  return `${value.toFixed(value >= 10 ? 1 : 2)} ${units[unitIndex]}`;
+  const digits = value >= 10 ? 1 : 2;
+  return `${new Intl.NumberFormat(document.documentElement.lang || undefined, {
+    minimumFractionDigits: digits, maximumFractionDigits: digits,
+  }).format(value)} ${units[unitIndex]}`;
 }
