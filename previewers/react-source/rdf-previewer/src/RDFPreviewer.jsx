@@ -6,6 +6,7 @@ import { MAX_QUADS, MAX_VISIBLE_QUADS } from './core/load';
 import OverviewView from './views/OverviewView';
 import ResourceView, { ResourceSkeleton } from './views/ResourceView';
 import SourceView, { SourceSkeleton } from './views/SourceView';
+import { afterPreviewPaint } from './views/PreviewPagination';
 
 const GraphView = lazy(() => import('./views/GraphView'));
 const SparqlView = lazy(() => import('./views/SparqlView'));
@@ -187,13 +188,13 @@ export default function RDFPreviewer() {
       {!error && (loading || parsed) && (
         <>
           {parsed && <p className="preview-status" role="status">
-            {parsed.truncated && `Loading stopped at the ${MAX_QUADS.toLocaleString()}-quad Store limit. `}
+            {parsed.truncated && `Parsing stopped at the ${MAX_QUADS.toLocaleString()}-quad Store limit. `}
             {parsed.totalQuads.toLocaleString()} quads loaded.
             {parsed.totalQuads > parsed.quads.length && (
-              ` Resources and graphs default to ${MAX_VISIBLE_QUADS.toLocaleString()} quads; increase the force-directed quad limit to use more.`
+              ` Graphs default to ${MAX_VISIBLE_QUADS.toLocaleString()} quads; increase the force-directed quad limit to use more.`
             )}
             {parsed.errors.length > 0 && (
-              <> Loading stopped because of an RDF syntax error.{' '}
+              <> Parsing stopped because of an RDF syntax error.{' '}
                 <button type="button" className="overview-diagnostics-link" onClick={() => setActiveTab('source')}>
                   View parse errors
                 </button>
@@ -216,16 +217,16 @@ export default function RDFPreviewer() {
           </nav>
           {activeTab === 'resources' && (
             <PreviewPanel loading={loading} Skeleton={ResourceSkeleton}>
-              {parsed && <ResourceView quads={parsed.quads} prefixes={parsed.prefixes} />}
+              {parsed && <ResourceView worker={workerRef.current} prefixes={parsed.prefixes} />}
             </PreviewPanel>
           )}
           {activeTab === 'source' && (
             <PreviewPanel loading={loading} Skeleton={SourceSkeleton}>
               {parsed && (
                 <SourceView
-                  source={parsed.source}
+                  worker={workerRef.current}
+                  lineCount={parsed.sourceLineCount}
                   errors={parsed.errors}
-                  truncated={parsed.sourceTruncated}
                   format={parsed.format}
                 />
               )}
@@ -275,13 +276,7 @@ function PreviewPanel({ loading, Skeleton, children }) {
 
   useEffect(() => {
     if (loading) return;
-    // Let the browser paint the skeleton before mounting the expensive view.
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        startTransition(() => setReady(true));
-      });
-    });
-    return () => cancelAnimationFrame(frame);
+    return afterPreviewPaint(() => startTransition(() => setReady(true)));
   }, [loading]);
 
   const busy = loading || !ready;

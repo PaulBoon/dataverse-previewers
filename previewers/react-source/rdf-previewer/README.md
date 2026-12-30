@@ -16,9 +16,11 @@ using Dataverse's external-tool parameters and renders it through five views:
   properties are available, **All properties** expands the list without changing
   the class, path, or property selection.
   Without a class selection, exploration starts from the entire loaded dataset.
-- **Source**: syntax-highlighted Turtle/RDF with inline parse errors.
-- **Resources**: subject cards with shortened IRIs, linked resources, literals,
-  and nested blank nodes. External links end with a small external-link icon.
+- **Source**: syntax-highlighted text, up to 10,000 lines per page. Parse diagnostics
+  link to the original line on the right page.
+- **Resources**: subject cards with shortened IRIs, linked resources, and literals,
+  up to 1,000 statements per page. Follow links to local resources and blank nodes across
+  pages. External links end with a small external-link icon.
 - **Graph**: a Sigma.js (WebGL2) graph with an initial circular layout of up to
   60 nodes. Use the Layout selector to switch to **Force directed**, with
   all matching nodes from a selectable number of Store quads: **10,000 by default**,
@@ -98,17 +100,18 @@ an additional network request.
 
 The response is decoded and parsed incrementally in an inline Web Worker, keeping
 the UI responsive without requiring an extra deployed worker file. Quads are loaded
-into an N3 Store in that worker; reading stops and the response stream is cancelled
-at **200,000 distinct quads**. The header shows loading progress, the loaded count,
+into an N3 Store in that worker; parsing stops at **200,000 distinct quads** or
+the first parse error, but the worker continues downloading the original source.
+The header shows loading progress, the loaded count,
 and whether this limit was reached. The Resources and Source tabs can be opened
 while the file loads and parses. Their placeholders also appear while the selected
 view is being prepared, even if the file has already loaded. The placeholders pulse
 gently unless reduced motion is enabled. Closing the preview terminates the worker.
 
-Resources and the circular Graph preview use only the **first 10,000 distinct
-quads**; filtering applies to that subset. Blank nodes expand only at their first
-reference and at most seven levels deep to avoid repeated or excessively deep
-rendering. The graph defaults to a 60-node circular overview. Force directed removes
+Resources pages through all statements in the Store. Its filter searches across
+all pages: a matching subject shows all its statements, while a matching predicate
+or value shows only matching statements. The circular Graph preview uses only the
+**first 10,000 distinct quads** and defaults to a 60-node circular overview. Force directed removes
 the node limit but starts with the same **10,000-quad subset**. Its Quad limit
 selector allows larger subsets, up to the **200,000-quad Store limit** (or the
 number actually loaded, if smaller). Larger graph models are prepared on demand in
@@ -116,12 +119,12 @@ the loading worker; the most recent model is cached for its selected limit witho
 downloading or parsing the file again. Returning to 10,000 uses the original
 preview subset. The Store remains in that worker until the preview closes.
 
-Source preserves the original text, but stops retaining it at approximately 10,000
-quads (rounded to a parsing chunk), 10,000 lines, or 1,000,000 characters, whichever
-comes first. A notice identifies partial source previews. Parse errors stop loading
-and show diagnostics for the original file, including errors outside the retained
-source. Syntax beyond the 200,000-quad loading limit is not validated. Use a full RDF
-tool for complete exploration of larger files.
+Source retains the original text in the worker and renders only the current page,
+with a skeleton while the next page is loaded and highlighted.
+In both tabs, use **First**, **Previous**, **Next**, or **Last**, or enter a page
+number and select **Go**.
+Syntax after the first parse error or the 200,000-quad Store limit is not validated.
+Use a full RDF tool to analyze data beyond that limit.
 
 ## Design
 

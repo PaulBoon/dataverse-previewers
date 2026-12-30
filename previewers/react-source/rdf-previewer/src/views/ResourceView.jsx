@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { DataFactory } from 'n3';
 
-import { groupBySubject, safeExternalUrl, termLabel } from '../core/model';
+import { safeExternalUrl, termLabel } from '../core/model';
+import PreviewPagination, { focusPreviewTarget, usePreviewPage } from './PreviewPagination';
 
 export function ResourceSkeleton() {
   return (
@@ -23,122 +25,85 @@ export function ResourceSkeleton() {
 
 /**
  * @description Combines statements about a subject into a single card. 
- * Shows subject cards with shortened IRIs, linked resources, literals,
-  and nested blank nodes. Provides links to local subjects and external resources.
+ * Shows subject cards with links to local subjects and external resources.
  */
-export default function ResourceView({ quads, prefixes }) {
-  const [filter, setFilter] = useState('');
-  const allGroups = useMemo(() => groupBySubject(quads), [quads]);
-  const subjectGroups = useMemo(
-    () => new Map(allGroups.map((group) => [group.term.id, group])),
-    [allGroups],
-  );
-  const blankNodeParents = useMemo(() => {
-    const parents = new Map();
-    for (const quad of quads) {
-      if (quad.object.termType === 'BlankNode' && !parents.has(quad.object.id)) {
-        parents.set(quad.object.id, quad);
-      }
-    }
-    return parents;
-  }, [quads]);
-  const subjectIds = useMemo(() => new Set(allGroups.map((group) => group.term.id)), [allGroups]);
-  const topLevelGroups = useMemo(() => {
-    const referencedBlankNodes = new Set(
-      quads
-        .filter((quad) => quad.object.termType === 'BlankNode')
-        .map((quad) => quad.object.id),
-    );
-    return allGroups.filter(
-      (group) => group.term.termType !== 'BlankNode'
-        || !referencedBlankNodes.has(group.term.id),
-    );
-  }, [allGroups, quads]);
-  const groups = useMemo(() => {
-    const needle = filter.trim().toLowerCase();
-    if (!needle) return topLevelGroups;
-    return topLevelGroups.filter((group) => (
-      termLabel(group.term, prefixes).toLowerCase().includes(needle)
-      || group.rows.some((quad) => (
-        termLabel(quad.predicate, prefixes).toLowerCase().includes(needle)
-        || termLabel(quad.object, prefixes).toLowerCase().includes(needle)
-      ))
-    ));
-  }, [topLevelGroups, prefixes, filter]);
+export default function ResourceView({ worker, prefixes }) {
+  const [request, setRequest] = useState({ page: 1, filter: '' });
+  const { result, error, loading } = usePreviewPage(worker, 'resource-page', request);
+  const subjectIds = useMemo(() => new Set(result?.localIds), [result]);
+  const groups = useMemo(() => result?.groups.map((group) => ({
+    ...group,
+    term: DataFactory.fromTerm(group.term),
+    rows: group.rows.map(DataFactory.fromQuad),
+  })), [result]);
+
+  useEffect(() => {
+    if (!loading && result && request.target !== undefined) focusPreviewTarget(anchorId(request.target));
+  }, [loading, request, result]);
+
+  const jump = (target) => setRequest({ page: 1, filter: '', target });
+  const changePage = (page) => setRequest({ page, filter: request.filter });
 
   return (
-    <div className="resource-view">
+    <div className="resource-view" aria-busy={loading}>
       <div className="view-toolbar">
         <h2>Resources</h2>
         <label className="filter-control">
           <span>Filter</span>
           <input
             type="search"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
+            value={request.filter}
+            onChange={(event) => setRequest({ page: 1, filter: event.target.value })}
             placeholder="Subject, predicate, or value"
           />
         </label>
       </div>
-      <p className="view-help">
-        {groups.length.toLocaleString()} of {topLevelGroups.length.toLocaleString()} top-level resources
-      </p>
-      <div className="resource-list">
-        {groups.map((group) => (
-          <ResourceCard
-            key={group.term.id}
-            group={group}
-            prefixes={prefixes}
-            subjectGroups={subjectGroups}
-            blankNodeParents={blankNodeParents}
-            subjectIds={subjectIds}
-          />
-        ))}
-      </div>
-      {!groups.length && <EmptyState />}
+      {error && <p className="diagnostics" role="alert">{error}</p>}
+      {loading && !result && <p className="view-help" role="status">Loading resources…</p>}
+      {result && (
+        <>
+          <p className="view-help" role="status">
+            {loading ? 'Loading resources…' : (
+              <>
+                {result.matches.toLocaleString()} of {result.total.toLocaleString()} resources
+                {result.statementCount > 0 && (
+                  ` · Statements ${(result.start + 1).toLocaleString()}–${result.end.toLocaleString()} of ${result.statementCount.toLocaleString()}`
+                )}
+              </>
+            )}
+          </p>
+          <PreviewPagination label="Resources" result={result} onPage={changePage} />
+          <div className="resource-list">
+            {groups.map((group) => (
+              <ResourceCard key={group.id} group={group} {...{ prefixes, subjectIds, jump }} />
+            ))}
+          </div>
+          {!loading && !groups.length && <EmptyState />}
+        </>
+      )}
     </div>
   );
 }
 
-function ResourceCard({
-  group,
-  prefixes,
-  subjectGroups,
-  blankNodeParents,
-  subjectIds,
-  nested = false,
-  visited = new Set(),
-}) {
-  const nextVisited = new Set(visited);
-  nextVisited.add(group.term.id);
-
+function ResourceCard({ group, prefixes, subjectIds, jump }) {
   return (
-    <article className={nested ? 'resource-card nested' : 'resource-card'} id={anchorId(group.term)}>
+    <article className="resource-card" id={anchorId(group.id)} tabIndex={-1}>
       <h3 title={group.term.value}>
-        <Term term={group.term} prefixes={prefixes} subjectIds={subjectIds} />
+        {termLabel(group.term, prefixes)}
+        {(group.start > 0 || group.end < group.total) && (
+          <small className="resource-statement-range">
+            {` · ${(group.start + 1).toLocaleString()}–${group.end.toLocaleString()} of ${group.total.toLocaleString()} statements`}
+          </small>
+        )}
       </h3>
       <dl>
         {group.rows.map((quad, index) => (
           <div className="property-row" key={`${quad.predicate.id}-${index}`}>
             <dt title={quad.predicate.value}>
-              <Term term={quad.predicate} prefixes={prefixes} subjectIds={subjectIds} />
+              <Term term={quad.predicate} {...{ prefixes, subjectIds, jump }} />
             </dt>
             <dd>
-              {quad.object.termType === 'BlankNode' && !nextVisited.has(quad.object.id)
-                && nextVisited.size < 8 && blankNodeParents.get(quad.object.id) === quad
-                && subjectGroups.has(quad.object.id)
-                ? (
-                  <ResourceCard
-                    group={subjectGroups.get(quad.object.id)}
-                    prefixes={prefixes}
-                    subjectGroups={subjectGroups}
-                    blankNodeParents={blankNodeParents}
-                    subjectIds={subjectIds}
-                    nested
-                    visited={nextVisited}
-                  />
-                )
-                : <Term term={quad.object} prefixes={prefixes} subjectIds={subjectIds} />}
+              <Term term={quad.object} {...{ prefixes, subjectIds, jump }} />
             </dd>
           </div>
         ))}
@@ -147,10 +112,19 @@ function ResourceCard({
   );
 }
 
-function Term({ term, prefixes, subjectIds }) {
+function Term({ term, prefixes, subjectIds, jump }) {
+  if ((term.termType === 'NamedNode' || term.termType === 'BlankNode') && subjectIds.has(term.id)) {
+    return (
+      <a href={`#${anchorId(term.id)}`} title={term.value} onClick={(event) => {
+        event.preventDefault();
+        jump(term.id);
+      }}>
+        {termLabel(term, prefixes)}
+      </a>
+    );
+  }
   if (term.termType === 'NamedNode') {
-    const isLocalSubject = subjectIds.has(term.id);
-    const externalUrl = isLocalSubject ? null : safeExternalUrl(term.value);
+    const externalUrl = safeExternalUrl(term.value);
     const label = (
       <>
         {termLabel(term, prefixes)}
@@ -170,15 +144,15 @@ function Term({ term, prefixes, subjectIds }) {
       </>
     );
 
-    if (!isLocalSubject && !externalUrl) {
+    if (!externalUrl) {
       return <span title={term.value}>{label}</span>;
     }
 
     return (
       <a
-        href={isLocalSubject ? `#${anchorId(term)}` : externalUrl}
-        target={isLocalSubject ? undefined : '_blank'}
-        rel={isLocalSubject ? undefined : 'noreferrer'}
+        href={externalUrl}
+        target="_blank"
+        rel="noreferrer"
         title={term.value}
       >
         {label}
@@ -199,8 +173,8 @@ function Term({ term, prefixes, subjectIds }) {
   return <span className="blank-node">_:{term.value}</span>;
 }
 
-function anchorId(term) {
-  return `subject-${encodeURIComponent(term.id)}`;
+function anchorId(id) {
+  return `subject-${encodeURIComponent(id)}`;
 }
 
 function EmptyState() {

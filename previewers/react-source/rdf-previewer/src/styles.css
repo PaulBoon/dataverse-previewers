@@ -398,13 +398,19 @@ select {
   padding-right: 24px;
 }
 
-.source-line:target {
-  background: #fff1a8;
-}
-
 .source-line.has-error {
   background: #fff0ef;
   box-shadow: inset 3px 0 #d3362b;
+}
+
+.source-line:focus {
+  outline: 2px solid #087da2;
+  outline-offset: -2px;
+}
+
+.source-line,
+.resource-card {
+  scroll-margin-top: 6rem;
 }
 
 .line-marker {
@@ -452,6 +458,52 @@ select {
   margin: 12px 18px;
   color: #687b85;
   font-size: 0.85rem;
+}
+
+.preview-pagination,
+.preview-pagination form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.preview-pagination {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 18px 12px;
+  background: #fff;
+  color: #526773;
+  font-size: 0.85rem;
+}
+
+.preview-pagination button,
+.preview-pagination input {
+  padding: 4px 8px;
+  border: 1px solid #bdcbd1;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+}
+
+.preview-pagination button:enabled {
+  cursor: pointer;
+}
+
+.preview-pagination button:enabled:hover,
+.preview-pagination button:focus-visible {
+  border-color: #087da2;
+  background: #e9f5f9;
+  color: #075c78;
+}
+
+.preview-pagination button:disabled {
+  opacity: 0.55;
+}
+
+.preview-pagination input {
+  width: 6em;
 }
 
 .resource-list {
@@ -518,16 +570,8 @@ select {
   vertical-align: baseline;
 }
 
-.resource-card.nested {
-  border-color: #bfd4dc;
-}
-
-.resource-card.nested h3 {
-  padding: 7px 10px;
-}
-
-.resource-card.nested .property-row {
-  grid-template-columns: minmax(110px, 32%) 1fr;
+.resource-statement-range {
+  font-weight: normal;
 }
 
 .term-tag {

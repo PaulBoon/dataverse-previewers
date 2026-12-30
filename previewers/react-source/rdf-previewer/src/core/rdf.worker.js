@@ -2,11 +2,34 @@ import { fetchDataverseResponse } from './dataverse.js';
 import { loadRdfStream, MAX_QUADS, MAX_VISIBLE_QUADS } from './load.js';
 import { buildGraph } from './model.js';
 import { queryOverview, summarizeOverview } from './overview.js';
+import { createResourcePager, sourcePage } from './preview-pages.js';
 
 let store;
 let overviewSummary;
+let sourceLines;
+let resourcePage;
+let prefixes;
+let subjectOrder;
 
 self.onmessage = async ({ data }) => {
+  if (data.type === 'source-page' || data.type === 'resource-page') {
+    const { type, requestId, page, filter, target } = data;
+    try {
+      if (!store) throw new Error('The RDF file is not ready.');
+      if (!Number.isSafeInteger(page) || page < 1) throw new Error('Invalid page number.');
+      const result = type === 'source-page'
+        ? sourcePage(sourceLines, page, target)
+        : (resourcePage ??= createResourcePager(store, prefixes, subjectOrder))(page, filter, target);
+      self.postMessage({ type, requestId, result });
+    } catch (reason) {
+      self.postMessage({
+        type,
+        requestId,
+        error: reason instanceof Error ? reason.message : 'Could not load the requested preview page.',
+      });
+    }
+    return;
+  }
   if (data.type === 'sparql') {
     try {
       if (!store) throw new Error('The RDF Store is not ready.');
@@ -61,17 +84,24 @@ self.onmessage = async ({ data }) => {
   try {
     const { response, contentType, baseIRI, size } = await fetchDataverseResponse(data.search);
     self.postMessage({ type: 'metadata', contentType, size });
-    const { store: loadedStore, ...result } = await loadRdfStream(response.body, {
+    const {
+      store: loadedStore, sourceLines: loadedLines, subjectOrder: loadedOrder, ...result
+    } = await loadRdfStream(response.body, {
       contentType,
       baseIRI,
       onProgress: (progress) => self.postMessage({ type: 'progress', ...progress }),
     });
     store = loadedStore;
+    sourceLines = loadedLines;
+    prefixes = result.prefixes;
+    subjectOrder = loadedOrder;
+    resourcePage = undefined;
     overviewSummary = undefined;
     self.postMessage({
       type: 'done',
       ...result,
-      size: size ?? (result.truncated || result.errors.length ? null : result.bytes),
+      sourceLineCount: sourceLines.length,
+      size: size ?? result.bytes,
     });
   } catch (error) {
     self.postMessage({

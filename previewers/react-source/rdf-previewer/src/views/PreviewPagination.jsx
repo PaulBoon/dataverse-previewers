@@ -1,0 +1,79 @@
+import { useEffect, useState } from 'react';
+
+let nextRequestId = 0;
+
+export function afterPreviewPaint(callback) {
+  // Leave a frame for the skeleton to paint before starting the expensive render.
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(callback);
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
+export function usePreviewPage(worker, type, request) {
+  const [response, setResponse] = useState(null);
+  useEffect(() => {
+    const requestId = ++nextRequestId;
+    function receive({ data }) {
+      if (data.type === type && data.requestId === requestId) setResponse({ ...data, request });
+    }
+    worker.addEventListener('message', receive);
+    try {
+      worker.postMessage({ ...request, type, requestId });
+    } catch (reason) {
+      setResponse({ request, error: reason instanceof Error ? reason.message : 'Could not request the page.' });
+    }
+    return () => worker.removeEventListener('message', receive);
+  }, [worker, type, request]);
+
+  const loading = response?.request !== request;
+  return { result: response?.result, error: loading ? null : response.error, loading };
+}
+
+export function focusPreviewTarget(id) {
+  const target = document.getElementById(id);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'nearest' });
+}
+
+export default function PreviewPagination({ label, result, onPage }) {
+  const { page, pageCount } = result;
+  if (pageCount <= 1) return null;
+
+  function navigate(event, next) {
+    const nav = event.currentTarget.closest('nav');
+    if (nav.getBoundingClientRect().top <= 0) nav.parentElement.scrollIntoView({ block: 'start' });
+    onPage(next);
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    const input = event.currentTarget.elements.namedItem('page');
+    navigate(event, input.valueAsNumber);
+  }
+
+  return (
+    <nav className="preview-pagination" aria-label={`${label} pagination`}>
+      <button type="button" disabled={page === 1} onClick={(event) => navigate(event, 1)}>
+        <span aria-hidden="true">&laquo;</span> First
+      </button>
+      <button type="button" disabled={page === 1} onClick={(event) => navigate(event, page - 1)}>
+        <span aria-hidden="true">&lsaquo;</span> Previous
+      </button>
+      <form onSubmit={submit}>
+        <label>
+          Page{' '}
+          <input type="number" name="page" min={1} max={pageCount} required key={page} defaultValue={page} />
+        </label>
+        <span>of {pageCount.toLocaleString()}</span>
+        <button type="submit">Go <span aria-hidden="true">&rarr;</span></button>
+      </form>
+      <button type="button" disabled={page === pageCount} onClick={(event) => navigate(event, page + 1)}>
+        Next <span aria-hidden="true">&rsaquo;</span>
+      </button>
+      <button type="button" disabled={page === pageCount} onClick={(event) => navigate(event, pageCount)}>
+        Last <span aria-hidden="true">&raquo;</span>
+      </button>
+    </nav>
+  );
+}

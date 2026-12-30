@@ -6,6 +6,7 @@ import { Store } from 'n3';
 
 import { buildGraph, groupBySubject, safeExternalUrl, shortenIri } from './model.js';
 import { parseRdf } from './parse.js';
+import { createResourcePager } from './preview-pages.js';
 import { queryOverview, summarizeOverview } from './overview.js';
 import {
   createGraphIndex, createGraphPreview, expandNode, getNodeRelationships, hiddenNeighborCount,
@@ -61,6 +62,38 @@ test('builds graph nodes and predicate edges', () => {
   assert.equal(graph.nodes.length, 2);
   assert.equal(graph.edges.length, 1);
   assert.equal(graph.edges[0].predicate.value, 'urn:p');
+});
+
+test('pages large resource cards and links to blank nodes without dropping statements', () => {
+  const { quads, prefixes } = parseRdf([
+    '<urn:s> <urn:link> _:a .',
+    ...Array.from({ length: 1_199 }, (_, i) => `<urn:s> <urn:p> "${i}" .`),
+    '<urn:s> <urn:unique> "Last statement" .',
+    '_:a <urn:next> _:b .',
+    '_:b <urn:next> _:a .',
+    '_:b <urn:p> "last match" .',
+  ].join('\n'));
+  const linkedId = quads[0].object.id;
+  const resourcePage = createResourcePager(new Store(quads), prefixes, new Set(quads.map(({ subject }) => subject.id)));
+  const first = resourcePage(1, '');
+  const second = resourcePage(2, '');
+  assert.equal(first.groups[0].rows.length, 1_000);
+  assert.equal(second.groups[0].start, 1_000);
+  assert.equal(second.groups[0].end, 1_201);
+  assert.equal(second.groups.flatMap(({ rows }) => rows).length + first.groups[0].rows.length, quads.length);
+  assert.ok(first.localIds.includes(linkedId));
+  assert.equal(resourcePage(1, '', linkedId).page, 2);
+  assert.equal(resourcePage(1, 'last match').groups[0].term.termType, 'BlankNode');
+
+  for (const filter of ['LAST STATEMENT', 'urn:unique']) {
+    const filtered = resourcePage(1, filter);
+    assert.equal(filtered.pageCount, 1);
+    assert.deepEqual(filtered.groups.flatMap(({ rows }) => rows.map(({ object }) => object.value)), [
+      'Last statement',
+    ]);
+  }
+  assert.equal(resourcePage(2, 'urn:s').statementCount, 1_201);
+  assert.equal(resourcePage(1, '').statementCount, quads.length);
 });
 
 test('ranks RDF facets and counts typed literals only within the selected class', () => {
