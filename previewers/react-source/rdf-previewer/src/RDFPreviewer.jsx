@@ -2,7 +2,7 @@ import { lazy, startTransition, Suspense, useCallback, useEffect, useRef, useSta
 import { DataFactory } from 'n3';
 
 import RdfWorker from './core/rdf.worker.js?worker';
-import { MAX_QUADS, MAX_VISIBLE_QUADS } from './core/load';
+import { MAX_DOWNLOAD_MIB, MAX_QUADS, MAX_VISIBLE_QUADS } from './core/load';
 import OverviewView from './views/OverviewView';
 import ResourceView, { ResourceSkeleton } from './views/ResourceView';
 import SourceView, { SourceSkeleton } from './views/SourceView';
@@ -171,6 +171,10 @@ export default function RDFPreviewer() {
     document.getElementById(`rdf-tab-${enabled[next].id}`).focus();
   }
 
+  const partialPreviewMessage = parsed?.downloadTruncated
+    ? ` Partial preview: Only the first ${MAX_DOWNLOAD_MIB} MiB were read. Download the original file from Dataverse to view the full file.`
+    : '';
+
   return (
     <main className="rdf-app">
       <header className="app-header">
@@ -206,7 +210,7 @@ export default function RDFPreviewer() {
       )}
       <p className="visually-hidden" role="status">
         {loading ? 'Loading and parsing the RDF file. Resources and Source will be available when ready.'
-          : parsed && `${parsed.totalQuads.toLocaleString()} quads loaded.${parsed.truncated ? ' The Store limit was reached.' : ''}${parsed.errors.length ? ' Parse errors are available in Source.' : ''}`}
+          : parsed && `${parsed.totalQuads.toLocaleString()} quads loaded.${partialPreviewMessage}${parsed.truncated ? ' The Store limit was reached.' : ''}${parsed.errors.length ? ' Parse errors are available in Source.' : ''}`}
       </p>
       {!loading && error && <Status title="Could not load RDF" message={error} isError />}
       {!error && (loading || parsed) && (
@@ -214,6 +218,7 @@ export default function RDFPreviewer() {
           {parsed && <p className="preview-status">
             {parsed.truncated && `Parsing stopped at the ${MAX_QUADS.toLocaleString()}-quad Store limit. `}
             {parsed.totalQuads.toLocaleString()} quads loaded.
+            {partialPreviewMessage}
             {parsed.totalQuads > parsed.quads.length && (
               ` Graphs default to ${MAX_VISIBLE_QUADS.toLocaleString()} quads; increase the force-directed quad limit to use more.`
             )}

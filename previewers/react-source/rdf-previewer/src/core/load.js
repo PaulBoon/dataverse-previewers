@@ -4,6 +4,8 @@ import { commonPrefixes, detectRdfFormat, diagnosticFromError } from './parse.js
 
 export const MAX_QUADS = 200_000;
 export const MAX_VISIBLE_QUADS = 10_000;
+export const MAX_DOWNLOAD_MIB = 25;
+const MAX_DOWNLOAD_BYTES = MAX_DOWNLOAD_MIB * 1024 * 1024;
 const CHUNK_CHARS = 8_192;
 
 export async function loadRdfStream(
@@ -21,6 +23,7 @@ export async function loadRdfStream(
   let format;
   const sourceLines = [''];
   let truncated = false;
+  let downloadTruncated = false;
   let totalQuads = 0;
   let bytes = 0;
   let lastProgress = 0;
@@ -63,14 +66,22 @@ export async function loadRdfStream(
   try {
     while (true) {
       const { value, done } = await reader.read();
+      let chunk = value;
+      const remaining = MAX_DOWNLOAD_BYTES - bytes;
+      if (!done && value.byteLength > remaining) {
+        await reader.cancel();
+        downloadTruncated = true;
+        chunk = value.subarray(0, remaining);
+      }
+      if (!done) bytes += chunk.byteLength;
       try {
-        await write(done ? decoder.decode() : decoder.decode(value, { stream: true }));
+        // Only flush at real EOF; the cutoff can fall inside a token or UTF-8 sequence.
+        await write(done ? decoder.decode() : decoder.decode(chunk, { stream: true }));
         if (done && !errors.length && !truncated) await parser?.end();
       } catch (error) {
         errors.push(diagnosticFromError(error));
       }
-      if (done) break;
-      bytes += value.byteLength;
+      if (done || downloadTruncated) break;
       const now = Date.now();
       if (now - lastProgress >= 100) {
         onProgress({ quads: totalQuads, bytes });
@@ -81,6 +92,10 @@ export async function loadRdfStream(
     reader.releaseLock();
     parser?.destroy();
   }
+  format ??= detectRdfFormat(contentType);
+  if (downloadTruncated && format === 'JSON-LD') {
+    throw new Error(`This JSON-LD file exceeds the ${MAX_DOWNLOAD_MIB} MiB preview download limit and cannot be previewed partially. Download the original file from Dataverse to view it.`);
+  }
   onProgress({ quads: totalQuads, bytes });
 
   return {
@@ -89,9 +104,10 @@ export async function loadRdfStream(
     quads,
     totalQuads,
     prefixes,
-    format: format ?? detectRdfFormat(contentType),
+    format,
     errors,
     truncated,
+    downloadTruncated,
     sourceLines,
     bytes,
   };

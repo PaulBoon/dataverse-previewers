@@ -9,6 +9,7 @@ import {
 } from './load.js';
 
 const encoder = new TextEncoder();
+const PREVIEW_BYTES = 25 * 1024 * 1024;
 
 function textStream(...chunks) {
   return new ReadableStream({
@@ -17,6 +18,30 @@ function textStream(...chunks) {
       controller.close();
     },
   });
+}
+
+function sourceMiB() {
+  return encoder.encode(`#${'\u00e9'.repeat(511)}\n`.repeat(1024));
+}
+
+function oversizedStream(prefix, tail, bytesOverLimit = 1) {
+  const bytes = new Uint8Array(PREVIEW_BYTES + bytesOverLimit).fill(0x20);
+  const ending = encoder.encode(tail);
+  bytes.set(encoder.encode(prefix));
+  bytes.set(ending, bytes.length - ending.byteLength);
+  let sent = false;
+  let cancelled = false;
+  const stream = new ReadableStream({
+    pull(controller) {
+      assert.equal(sent, false, 'the loader should not read past the oversized chunk');
+      sent = true;
+      controller.enqueue(bytes);
+    },
+    cancel() {
+      cancelled = true;
+    },
+  }, { highWaterMark: 0 });
+  return { stream, get cancelled() { return cancelled; } };
 }
 
 test('streams RDF/XML with base-relative IRIs and format metadata', async () => {
@@ -313,6 +338,72 @@ test('retains the complete text of source lines over 1 MB', async () => {
   assert.equal(result.sourceLines[0], text);
   assert.equal(result.totalQuads, 1);
   assert.deepEqual(result.errors, []);
+});
+
+test('accepts a source stream of exactly 25 MiB', async () => {
+  const chunk = sourceMiB();
+  let remaining = 25;
+  const stream = new ReadableStream({
+    pull(controller) {
+      if (remaining-- === 0) controller.close();
+      else controller.enqueue(chunk);
+    },
+  });
+  const result = await loadRdfStream(stream, { contentType: 'text/turtle' });
+  assert.equal(result.bytes, PREVIEW_BYTES);
+  assert.equal(result.downloadTruncated, false);
+  assert.equal(result.sourceLines.length, 25 * 1024 + 1);
+  assert.deepEqual(result.errors, []);
+});
+
+test('keeps Turtle quads and source within the cap without flushing a cut UTF-8 literal', async () => {
+  const ending = '\u00e9" .\n<urn:later> <urn:p> "omitted" .';
+  const input = oversizedStream(
+    '# Turtle\n',
+    `\n<urn:s> <urn:p> "kept" .\n<urn:cut> <urn:p> "caf${ending}`,
+    encoder.encode(ending).byteLength - 1,
+  );
+  const result = await loadRdfStream(input.stream, { contentType: 'text/turtle' });
+
+  assert.equal(input.cancelled, true);
+  assert.equal(input.stream.locked, false);
+  assert.equal(result.bytes, PREVIEW_BYTES);
+  assert.equal(result.downloadTruncated, true);
+  assert.equal(result.truncated, false);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.quads.map(({ object }) => object.value), ['kept']);
+  assert.equal(result.sourceLines.at(-1), '<urn:cut> <urn:p> "caf');
+});
+
+test('keeps completed RDF/XML quads when the cutoff leaves XML elements open', async () => {
+  const input = oversizedStream(
+    '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:ex="urn:ex:">\n',
+    '\n<rdf:Description rdf:about="urn:s"><ex:p>kept</ex:p><ex:p>cut',
+  );
+  const result = await loadRdfStream(input.stream, { contentType: 'application/rdf+xml' });
+
+  assert.equal(result.downloadTruncated, true);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.quads.map(({ object }) => object.value), ['kept']);
+});
+
+test('cancels one byte over 25 MiB even after a syntax error stopped parsing', async () => {
+  const input = oversizedStream('invalid RDF .\n', '\n!');
+  const result = await loadRdfStream(input.stream);
+
+  assert.equal(input.cancelled, true);
+  assert.equal(result.downloadTruncated, true);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0].line, 1);
+});
+
+test('rejects oversized JSON-LD detected under a generic content type', async () => {
+  const input = oversizedStream('{"@id":"urn:s",', '"@context":{}}');
+  await assert.rejects(
+    loadRdfStream(input.stream, { contentType: 'application/octet-stream' }),
+    /JSON-LD file exceeds the 25 MiB preview download limit.*Download the original file/,
+  );
+  assert.equal(input.cancelled, true);
 });
 
 test('accepts empty input and reports final syntax errors instead of truncation', async () => {

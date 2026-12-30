@@ -117,7 +117,7 @@ self.onmessage = async ({ data }) => {
       type: 'done',
       ...result,
       sourceLineCount: sourceLines.length,
-      size: size ?? result.bytes,
+      size: size ?? (result.downloadTruncated ? null : result.bytes),
     });
   } catch (error) {
     self.postMessage({

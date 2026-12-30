@@ -116,12 +116,19 @@ details and follow its relationships.
 The response is decoded and parsed incrementally in an inline Web Worker, keeping
 the UI responsive without requiring an extra deployed worker file. Quads are loaded
 into an N3 Store in that worker; parsing stops at **200,000 distinct quads** or
-the first parse error, but the worker continues downloading the original source.
-The header shows loading progress, the loaded count,
-and whether this limit was reached. The Resources and Source tabs can be opened
-while the file loads and parses. Their placeholders also appear while the selected
-view is being prepared, even if the file has already loaded. The placeholders pulse
-gently unless reduced motion is enabled. Closing the preview terminates the worker.
+the first parse error, but the worker continues downloading the original source
+up to the **25 MiB preview limit**. If the decoded HTTP response exceeds that
+limit, the preview cancels the download. For Turtle, N-Triples, N-Quads, TriG,
+and RDF/XML, the tabs show the quads parsed so far and the source read within
+the limit, with a partial-preview notice. The cutoff can end in the middle of
+a statement or source line. JSON-LD can require context from later in the file
+and shows an error instead. Download the original file from Dataverse to view
+the full file. The header shows loading progress and the loaded count, and the
+preview reports when either limit is reached. The Resources and Source tabs can
+be opened while the file loads and parses. Their placeholders also appear while
+the selected view is being prepared, even if the file has already loaded. The
+placeholders pulse gently unless reduced motion is enabled. Closing the preview
+terminates the worker.
 
 Resources pages through all statements in the Store. Its filter searches across
 all pages: a matching subject shows all its statements, while a matching predicate
@@ -134,12 +141,12 @@ the loading worker; the most recent model is cached for its selected limit witho
 downloading or parsing the file again. Returning to 10,000 uses the original
 preview subset. The Store remains in that worker until the preview closes.
 
-Source retains the original text in the worker and renders only the current page,
+Source retains the downloaded text in the worker and renders only the current page,
 with a skeleton while the next page is loaded and highlighted.
 In both tabs, use **First**, **Previous**, **Next**, or **Last**, or enter a page
 number and select **Go**.
-Syntax after the first parse error or the 200,000-quad Store limit is not validated.
-Use a full RDF tool to analyze data beyond that limit.
+Syntax after the first parse error, the 200,000-quad Store limit, or the 25 MiB
+download limit is not validated. Use a full RDF tool to analyze the full file.
 
 ## Design
 
